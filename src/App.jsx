@@ -25,6 +25,7 @@ import {
      updateDoc,
      where,
      writeBatch,
+     deleteField,
      } from 'firebase/firestore';
 
 import { db, appId } from './lib/firebase';
@@ -2670,6 +2671,21 @@ export default function App() {
       : null,
     [dataOwnerUid, guest.isGuestMode, currentEvent?.id],
   );
+  // Category names for this event's 大日流程. A read failure just means
+  // the six built-in names are shown.
+  const [rundownCategoryLabels, setRundownCategoryLabels] = useState(null);
+  useEffect(() => {
+    setRundownCategoryLabels(null);
+    if (!dataOwnerUid || guest.isGuestMode || !currentEvent?.id) return undefined;
+    return onSnapshot(
+      doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'rundownMeta', 'categories'),
+      (snap) => setRundownCategoryLabels(snap.data()?.labels || null),
+      (err) => {
+        // eslint-disable-next-line no-console
+        console.warn('rundown categories subscribe failed:', err?.message);
+      },
+    );
+  }, [dataOwnerUid, guest.isGuestMode, currentEvent?.id]);
   const { data: resources } = useFirestoreCollection(
     dataOwnerUid && !guest.isGuestMode && currentEvent
       ? collection(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'resources')
@@ -3318,6 +3334,16 @@ export default function App() {
         { merge: true },
       ),
     );
+  const writeRundownCategory = async (id, label) => {
+    if (!user || !currentEvent?.id) throw new Error('No event selected');
+    await setDoc(
+      doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'rundownMeta', 'categories'),
+      { labels: { [id]: label }, updatedAt: Date.now() },
+      { merge: true },
+    );
+  };
+  const handleSaveRundownCategory = (id, label) => writeRundownCategory(id, label);
+  const handleRemoveRundownCategory = (id) => writeRundownCategory(id, deleteField());
   const handleBulkDeleteRundown = (ids) =>
     runRundownBatches(ids, (batch, id) => batch.delete(rundownDoc(id)));
   // 2026-07-27 — Migrated to event-scoped path.
@@ -5407,6 +5433,9 @@ export default function App() {
                 onSetRundownPositions={handleSetRundownPositions}
                 onBulkUpsertRundown={handleBulkUpsertRundown}
                 onBulkDeleteRundown={handleBulkDeleteRundown}
+                rundownCategoryLabels={rundownCategoryLabels}
+                onSaveRundownCategory={handleSaveRundownCategory}
+                onRemoveRundownCategory={handleRemoveRundownCategory}
                 onUpsertResource={handleUpsertResource}
                 onDeleteResource={handleDeleteResource}
                 onToggleResource={handleToggleResource}

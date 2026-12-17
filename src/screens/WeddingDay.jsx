@@ -71,8 +71,9 @@ import { ItemComments } from '../components/ItemComments';
 import { HelperPicker } from '../components/HelperPicker';
 import { RundownEntryForm } from '../components/RundownEntryForm';
 import { RundownBulkTools } from '../components/RundownBulkTools';
+import { RundownCategoryManager } from '../components/RundownCategoryManager';
+import { buildCategories } from '../lib/rundownCategories';
 import {
-  RUNDOWN_GROUP_LABELS,
   assigneeStatus,
   collectNameOnlyPeople,
   computeEndHHMM,
@@ -198,6 +199,9 @@ function RundownTab({
   onBulkUpsert,
   onBulkDelete,
   people = [],
+  categoryLabels = null,
+  onSaveCategory,
+  onRemoveCategory,
   showToast,
   helpers,
   ownerNames,
@@ -218,6 +222,11 @@ function RundownTab({
 }) {
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [managingCategories, setManagingCategories] = useState(false);
+  const categories = useMemo(
+    () => buildCategories(categoryLabels, entries || []),
+    [categoryLabels, entries],
+  );
   const [duplicating, setDuplicating] = useState(null);
   const [filterPerson, setFilterPerson] = useState('all');
   const [search, setSearch] = useState('');
@@ -387,8 +396,9 @@ function RundownTab({
 
   const counts = useMemo(() => {
     const out = { all: (entries || []).length };
-    Object.keys(RUNDOWN_GROUP_LABELS).forEach((g) => {
-      out[g] = (entries || []).filter((e) => (e.group || 'prep') === g).length;
+    (entries || []).forEach((e) => {
+      const g = e.group || 'prep';
+      out[g] = (out[g] || 0) + 1;
     });
     return out;
   }, [entries]);
@@ -434,14 +444,24 @@ function RundownTab({
           onClick={() => setFilterGroup('all')}
           label={`全部 (${counts.all})`}
         />
-        {Object.entries(RUNDOWN_GROUP_LABELS).map(([g, lbl]) => (
+        {categories.map((c) => (
           <FilterPill
-            key={g}
-            active={filterGroup === g}
-            onClick={() => setFilterGroup(g)}
-            label={`${lbl} (${counts[g] || 0})`}
+            key={c.id}
+            active={filterGroup === c.id}
+            onClick={() => setFilterGroup(c.id)}
+            label={`${c.label} (${counts[c.id] || 0})`}
           />
         ))}
+        {onSaveCategory && (
+          <button
+            type="button"
+            aria-expanded={managingCategories}
+            onClick={() => setManagingCategories((v) => !v)}
+            className="text-xs font-bold px-3 py-1.5 rounded-full border border-dashed border-slate-300 text-slate-600 hover:border-rose-300 hover:text-rose-600"
+          >
+            ✏️ 管理分類
+          </button>
+        )}
         {/* 2026-08-21 — Location filter chip row. Hidden when
             no entry has a location (every couple sets at least
             one location, but a freshly-seeded demo event
@@ -553,8 +573,22 @@ function RundownTab({
         </div>
       </div>
 
+      {managingCategories && (
+        <RundownCategoryManager
+          categories={categories}
+          counts={counts}
+          onSave={(id, label) => Promise.resolve(onSaveCategory(id, label)).catch(reportFailure)}
+          onRemove={(id) => {
+            if (filterGroup === id) setFilterGroup('all');
+            Promise.resolve(onRemoveCategory(id)).catch(reportFailure);
+          }}
+          onClose={() => setManagingCategories(false)}
+        />
+      )}
+
       {adding ? (
         <RundownEntryForm
+          categories={categories}
           mode="new"
           entries={entries || []}
           helpers={helpers}
@@ -654,6 +688,7 @@ function RundownTab({
                     onCancel={() => setEditing(null)}
                     entries={entries || []}
                     people={people}
+                    categories={categories}
                     isDuplicating={duplicating === entry.id}
                     onDuplicate={() => setDuplicating(entry.id)}
                     onDuplicateCancel={() => setDuplicating(null)}
@@ -705,6 +740,7 @@ function RundownTab({
               onCancel={() => setEditing(null)}
               entries={entries || []}
               people={people}
+              categories={categories}
               isDuplicating={duplicating === entry.id}
               onDuplicate={() => setDuplicating(entry.id)}
               onDuplicateCancel={() => setDuplicating(null)}
@@ -766,6 +802,7 @@ function FilterPill({ active, onClick, label, className = '', ...rest }) {
 function RundownCard({
   entry,
   entries = [],
+  categories = [],
   people = [],
   isDuplicating = false,
   onDuplicate,
@@ -811,6 +848,7 @@ function RundownCard({
   if (isEditing) {
     return (
       <RundownEntryForm
+        categories={categories}
         mode="edit"
         initial={entry}
         entries={entries}
@@ -898,7 +936,7 @@ function RundownCard({
           <span className="font-bold text-slate-800 break-words min-w-0">{entry.title}</span>
           {entry.group && (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase tracking-wide">
-              {RUNDOWN_GROUP_LABELS[entry.group] || entry.group}
+              {categories.find((c) => c.id === entry.group)?.label || entry.group}
             </span>
           )}
           {entry.assignedHelpers && entry.assignedHelpers.length > 0 && (
@@ -1054,6 +1092,7 @@ function RundownCard({
     {isDuplicating && (
       <div className="mt-2">
         <RundownEntryForm
+          categories={categories}
           mode="duplicate"
           initial={entry}
           entries={entries}
@@ -3306,6 +3345,10 @@ export function WeddingDay({
   // Template / import / merge: many entries in one atomic batch.
   onBulkUpsertRundown,
   onBulkDeleteRundown,
+  // Per-project category names ({ id: label }) and their writers.
+  rundownCategoryLabels = null,
+  onSaveRundownCategory,
+  onRemoveRundownCategory,
   onUpsertResource,
   onDeleteResource,
   onToggleResource,
@@ -3438,6 +3481,9 @@ export function WeddingDay({
           <RundownTab
             entries={rundown}
             people={namedPeople}
+            categoryLabels={rundownCategoryLabels}
+            onSaveCategory={onSaveRundownCategory}
+            onRemoveCategory={onRemoveRundownCategory}
             showToast={showToast}
             onBulkUpsert={onBulkUpsertRundown}
             onBulkDelete={onBulkDeleteRundown}

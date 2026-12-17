@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { WeddingDay } from './WeddingDay';
+import { sampleXlsx } from '../lib/xlsxRead.fixture';
 
 afterEach(() => cleanup());
 
@@ -122,13 +123,13 @@ describe('大日流程 entry form', () => {
   });
 
   it('the picker stays usable after the only invited helper is picked', () => {
-    render(<Harness helpers={[{ id: 'h1', displayName: 'Brenda', email: 'b@example.com', status: 'invited' }]} />);
+    render(<Harness helpers={[{ id: 'h1', displayName: 'Carmen', email: 'b@example.com', status: 'invited' }]} />);
     click('加入新流程');
     type('加入負責人', 'h:h1');
     const picker = screen.getByLabelText('加入負責人');
     expect(picker).toBeEnabled();
     expect(picker).toHaveTextContent('已邀請嘅全部已經揀咗');
-    expect(screen.getByTitle('已邀請，待接受')).toHaveTextContent('Brenda');
+    expect(screen.getByTitle('已邀請，待接受')).toHaveTextContent('Carmen');
   });
 });
 
@@ -155,7 +156,7 @@ describe('大日流程 list and bulk tools', () => {
 
   it('imports pasted rows and skips ones already there', () => {
     render(<Harness initial={[entry]} />);
-    click(/由試算表貼上/);
+    click(/匯入 Excel/);
     type('貼上流程表', '16:30\t彩排\tMC\n17:30-18:00\t證婚\t新人');
     expect(screen.getByText(/1 項已經喺流程入面/)).toBeInTheDocument();
     click('加入 1 項');
@@ -175,14 +176,14 @@ describe('大日流程 list and bulk tools', () => {
     render(
       <Harness
         log={log}
-        initial={[{ ...entry, assignedHelpers: [{ id: 'custom-1', name: 'Brenda', uid: '' }] }]}
-        helpers={[{ id: 'h1', displayName: 'Brenda', email: 'b@example.com', status: 'invited' }]}
+        initial={[{ ...entry, assignedHelpers: [{ id: 'custom-1', name: 'Carmen', uid: '' }] }]}
+        helpers={[{ id: 'h1', displayName: 'Carmen', email: 'b@example.com', status: 'invited' }]}
       />,
     );
     expect(log).not.toHaveBeenCalled();
     click('係，合併');
     expect(log.mock.calls[0][0]).toEqual([
-      { id: 'a', assignedHelpers: [{ id: 'h1', name: 'Brenda', uid: '' }] },
+      { id: 'a', assignedHelpers: [{ id: 'h1', name: 'Carmen', uid: '' }] },
     ]);
     expect(screen.queryByRole('button', { name: '係，合併' })).toBeNull();
   });
@@ -191,5 +192,84 @@ describe('大日流程 list and bulk tools', () => {
     render(<Harness initial={[{ ...entry, notes: '一\n二\n三\n四' }]} />);
     click('顯示全部');
     expect(screen.getByRole('button', { name: '收起' })).toBeInTheDocument();
+  });
+});
+
+describe('大日流程 Excel upload', () => {
+  const pick = async (file) => {
+    click(/匯入 Excel/);
+    fireEvent.change(screen.getByLabelText('揀 Excel 或 CSV 檔'), { target: { files: [file] } });
+  };
+  const asFile = (bytes, name) => {
+    const f = new File([bytes], name);
+    // jsdom's File has no arrayBuffer().
+    f.arrayBuffer = async () => bytes.slice().buffer;
+    return f;
+  };
+
+  it('previews first, adds on confirm, and undo removes only that batch', async () => {
+    const log = vi.fn();
+    render(<Harness initial={[entry]} log={log} />);
+    await pick(asFile(sampleXlsx(), 'rundown.xlsx'));
+    const add = await screen.findByRole('button', { name: '加入 3 項' });
+    expect(log).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    expect(titles()).toEqual(['彩排', '宣讀誓詞', '遞戒指', '影相']);
+    click('復原');
+    expect(titles()).toEqual(['彩排']);
+  });
+
+  it('explains a file it cannot read', async () => {
+    render(<Harness />);
+    await pick(asFile(new Uint8Array([1, 2, 3]), 'locked.xlsx'));
+    expect(await screen.findByText(/讀唔到呢個 Excel 檔/)).toBeInTheDocument();
+  });
+});
+
+describe('大日流程 custom categories', () => {
+  function WithCategories({ log, initial }) {
+    const [labels, setLabels] = useState(null);
+    return (
+      <Harness
+        log={log}
+        initial={initial}
+        rundownCategoryLabels={labels}
+        onSaveRundownCategory={(id, label) => setLabels((l) => ({ ...l, [id]: label }))}
+        onRemoveRundownCategory={(id) => setLabels(({ [id]: _gone, ...rest }) => rest)}
+      />
+    );
+  }
+
+  it('add, assign, filter, rename; the entry follows without being rewritten', () => {
+    const log = vi.fn();
+    render(<WithCategories log={log} initial={[entry]} />);
+    click(/管理分類/);
+    type('新分類名', '酒店入住');
+    click('加入分類');
+    click('編輯');
+    const option = within(screen.getByLabelText('分類')).getByRole('option', { name: '酒店入住' });
+    type('分類', option.value);
+    click('儲存');
+    expect(log).toHaveBeenCalledTimes(1);
+
+    click('酒店入住 (1)');
+    expect(titles()).toEqual(['彩排']);
+    type('分類名：酒店入住', '入住酒店');
+    click('改名');
+    expect(titles()).toEqual(['彩排']);
+    expect(screen.getByRole('button', { name: '入住酒店 (1)' })).toBeInTheDocument();
+    expect(log).toHaveBeenCalledTimes(1);
+    // In use, so it can't be deleted.
+    expect(screen.queryByRole('button', { name: '刪除 入住酒店' })).toBeNull();
+  });
+
+  it('renames a built-in category and restores it', () => {
+    render(<WithCategories log={vi.fn()} initial={[entry]} />);
+    click(/管理分類/);
+    type('分類名：到場 / 行禮', '迎賓');
+    click('改名');
+    expect(screen.getByRole('button', { name: '迎賓 (1)' })).toBeInTheDocument();
+    click('還原 迎賓');
+    expect(screen.getByRole('button', { name: '到場 / 行禮 (1)' })).toBeInTheDocument();
   });
 });

@@ -2,7 +2,6 @@ import { useId, useState } from 'react';
 import { HelperPicker } from './HelperPicker';
 import { VendorPicker } from './VendorPicker';
 import {
-  RUNDOWN_GROUP_LABELS,
   canonicalLocation,
   checkTimeDraft,
   computeEndHHMM,
@@ -29,6 +28,7 @@ export function RundownEntryForm({
   ownerNames,
   people = [],
   vendors = [],
+  categories = [],
   onSubmit,
   onCancel,
 }) {
@@ -147,10 +147,10 @@ export function RundownEntryForm({
           onChange={(e) => setPickedGroup(e.target.value)}
           className={`col-span-12 sm:col-span-5 bg-white ${inputCls}`}
         >
-          {Object.entries(RUNDOWN_GROUP_LABELS).map(([g, lbl]) => (
-            <option key={g} value={g}>
-              {lbl}
-              {!pickedGroup && g === group ? '（自動建議）' : ''}
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+              {!pickedGroup && c.id === group ? '（自動建議）' : ''}
             </option>
           ))}
         </select>

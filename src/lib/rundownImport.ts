@@ -32,6 +32,8 @@ export type ImportResult = {
   errors: { line: number; reason: string }[];
   /** Rows whose end time was not given and was estimated. */
   estimatedEnds: number;
+  /** Header names that matched nothing, so their cells were not read. */
+  ignoredColumns: string[];
 };
 
 export const MAX_IMPORT_ROWS = 400;
@@ -72,11 +74,24 @@ export function splitTable(input: string): string[][] {
 const hhmm = (h: number, m: number) =>
   `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 
+// Column headings read as a role's task column, besides DEFAULT_ROLES
+// and the names already used in the project.
+const ROLE_HEADINGS = [
+  '新郎', '新娘', '兄弟團', '姊妹團', '伴郎', '伴娘', '司儀', '大妗姐', '化妝師', '攝影',
+  '攝錄', '攝影師/攝錄師', '酒店', '場地', '父母', '雙方父母', '主婚人', '證婚人', '律師',
+  '統籌師', '音響', 'dj',
+];
+
 /** "16:30", "4:30 PM", "下午4:30", "1630", "9am", "16:30:00" → "HH:MM". */
 export function parseClock(input: string): string | null {
   const s = input.normalize('NFKC').trim().toLowerCase();
   const pm = /p\.?m|下午|晚上|夜晚|晏晝/.test(s);
   const am = /a\.?m|上午|朝早|早上|凌晨/.test(s);
+  // An Excel time without its formatting: a fraction of a day.
+  if (/^0?\.\d{2,}$/.test(s)) {
+    const total = Math.round(parseFloat(s) * 24 * 60) % (24 * 60);
+    return hhmm(Math.floor(total / 60), total % 60);
+  }
   const bare = s.replace(/[ap]\.?m\.?|上午|下午|朝早|早上|凌晨|晚上|夜晚|晏晝/g, '').trim();
   let m = bare.match(/^(\d{1,2})[:.時点點](\d{2})(?::\d{2})?分?$/);
   if (!m) m = bare.match(/^(\d{2})(\d{2})$/);
@@ -120,24 +135,30 @@ export function parseRundownTable(
   opts: { knownNames?: string[]; resolve?: (name: string) => Assignee } = {},
 ): ImportResult {
   const resolve = opts.resolve || nameOnlyAssignee;
-  const known = new Set([...DEFAULT_ROLES, ...(opts.knownNames || [])].map(nameKey));
+  const known = new Set([...DEFAULT_ROLES, ...ROLE_HEADINGS, ...(opts.knownNames || [])].map(nameKey));
   const table = splitTable(input);
   const errors: ImportResult['errors'] = [];
 
   const cols = new Map<number, Col>();
   const roleCols = new Map<number, string>();
+  const ignoredColumns: string[] = [];
   let first = table.findIndex((r) => r.some(Boolean));
-  if (first < 0) return { drafts: [], errors: [], estimatedEnds: 0 };
+  if (first < 0) return { drafts: [], errors: [], estimatedEnds: 0, ignoredColumns };
+  const isHeader = (r: string[]) =>
+    r.filter(Boolean).length > 1 &&
+    r.some((c) => HEADERS[1][1].test(c)) &&
+    !r.some((c) => parseTimeCell(c) !== null);
+  // Sheets often open with a title and a few lines above the header.
+  const headerAt = table.slice(first, first + 10).findIndex(isHeader);
+  if (headerAt > 0) first += headerAt;
   // A header has a recognised time column and no actual time in it.
   const head = table[first];
-  if (
-    head.some((c) => HEADERS[1][1].test(c)) &&
-    !head.some((c) => parseTimeCell(c) !== null)
-  ) {
+  if (headerAt >= 0) {
     head.forEach((c, i) => {
       const hit = HEADERS.find(([name, re]) => re.test(c) && ![...cols.values()].includes(name));
       if (hit) cols.set(i, hit[0]);
       else if (c && known.has(nameKey(c))) roleCols.set(i, c);
+      else if (c) ignoredColumns.push(c);
     });
     first += 1;
   } else {
@@ -248,7 +269,7 @@ export function parseRundownTable(
     draft.group = inferGroup(draft.startTime, draft.title, drafts as unknown as RundownEntry[]);
     drafts.push(draft);
   });
-  return { drafts, errors, estimatedEnds };
+  return { drafts, errors, estimatedEnds, ignoredColumns };
 }
 
 /** Same start and title as something already there. */
