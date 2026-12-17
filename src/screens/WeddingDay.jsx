@@ -21,6 +21,7 @@ import {
   ClipboardList,
   Coffee,
   Music2,
+  Copy,
   Plus,
   Trash2,
   X,
@@ -65,6 +66,27 @@ import {
 // is pure-presentational so it can live here without a firebase import.
 import { VendorPicker } from '../components/VendorPicker';
 import { ItemComments } from '../components/ItemComments';
+// 2026-12-17 — HelperPicker, the rundown form and the bulk tools live in
+// their own files; their rules live in lib/rundownPure (unit-tested).
+import { HelperPicker } from '../components/HelperPicker';
+import { RundownEntryForm } from '../components/RundownEntryForm';
+import { RundownBulkTools } from '../components/RundownBulkTools';
+import {
+  RUNDOWN_GROUP_LABELS,
+  assigneeStatus,
+  collectNameOnlyPeople,
+  computeEndHHMM,
+  dedupeHelpers,
+  entryPeopleKeys,
+  findMergeOffers,
+  helperLabel,
+  isOwnerId,
+  matchesSearch,
+  nameKey,
+  ownerAssignees,
+} from '../lib/rundownPure';
+
+export { HelperPicker };
 
 // ---------- shared sub-tab shell ----------
 const SUB_TABS = [
@@ -98,270 +120,6 @@ function SubTabBar({ active, onChange }) {
 // =========================================================================
 // Tab 1 — RUNDOWN  (大日流程 / 司儀稿)
 // =========================================================================
-
-// 2026-07-31 — Time-arithmetic helpers for the rundown editor. Previously
-// the editor stored `startTime` + `durationMin` and rendered
-// `5:30 AM / +30分`. The new editor surfaces both `startTime` and
-// `endTime` as independent `<input type="time">` pickers, so brides see
-// `5:30 AM → 6:00 AM` instead of doing the math themselves. Storage
-// still keeps `durationMin` so existing entries render correctly
-// without data migration.
-//
-// All three helpers are tolerant of malformed inputs:
-//   - `parseHHMMToMinutes` returns null on bad input
-//   - `addMinutesToHHMM` clamps to the 24:00 hour (allows e.g.
-//     23:45 + 30 = 24:15, which we display as the next day)
-//   - `computeEndHHMM` derives end from start + duration, returning
-//     the original start string if either is invalid so the
-//     caller can still render without throwing.
-
-function parseHHMMToMinutes(s) {
-  if (typeof s !== 'string') return null;
-  const m = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (h < 0 || h > 24 || min < 0 || min > 59) return null;
-  return h * 60 + min;
-}
-
-function addMinutesToHHMM(startHHMM, addMin) {
-  const base = parseHHMMToMinutes(startHHMM);
-  const delta = Number.isFinite(addMin) ? addMin : 0;
-  if (base === null) return startHHMM || '';
-  const total = base + delta;
-  // Wrap past 24h. Most wedding timelines stay under 24 hours so
-  // this is cosmetic, but it avoids NaN if someone adds > 24h.
-  const wrapped = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hh = Math.floor(wrapped / 60);
-  const mm = wrapped % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
-function computeEndHHMM(startHHMM, durationMin) {
-  if (!startHHMM) return '';
-  return addMinutesToHHMM(startHHMM, durationMin || 0);
-}
-
-function computeMinutesBetween(startHHMM, endHHMM) {
-  const a = parseHHMMToMinutes(startHHMM);
-  const b = parseHHMMToMinutes(endHHMM);
-  if (a === null || b === null) return 30;
-  // If end is before start (rare — couples crossing midnight), treat
-  // the entry as crossing midnight and add a full day to end.
-  const diff = b >= a ? b - a : b + 24 * 60 - a;
-  return Math.max(5, Math.min(diff, 24 * 60));
-}
-
-const RUNDOWN_GROUP_LABELS = {
-  prep: '準備 / 化妝',
-  travel: '出門 / 車隊',
-  ceremony: '敬茶 / 過大禮',
-  reception: '到場 / 行禮',
-  banquet: '婚宴 / 敬酒',
-  after: '送客 / 結尾',
-};
-
-// 2026-07-18 — Reusable helper-picker chip group. Lets the couple
-// tag 大日流程 or 物資 items with one or more 兄弟姊妹. Stored on
-// the item as `assignedHelpers: [{id,name,uid}]` (uid empty for
-// free-typed names — used as the "before invite" fallback).
-//
-// 2026-07-22 — UX rework per user feedback. The dropdown is now
-// the PRIMARY control (always visible) so couples see the helpers
-// they can pick from. The free-text input is demoted to a small
-// "+ 自訂" toggle that reveals a text field on demand. Before this
-// change, couples with no helpers invited only saw a text input —
-// which pushed them toward typing free-form names instead of
-// inviting helpers, defeating the point of having helpers in
-// the app. Now the dropdown is always visible and the free-text
-// is opt-in.
-//
-// 2026-08-01 — Owner (couple) support. Pass `ownerNames: {boyName,
-// girlName}` and the picker renders the couple as a separate
-// "新人自己" group ABOVE the 兄弟姊妹 group. The couple IDs are
-// stable so they can be re-selected across sessions, and they
-// share the chip-pill UI for visual consistency. Couples with
-// no helpers invited (only the two of them) can still assign
-// themselves to rundown entries.
-// 2026-08-01 — Internal export for smoke tests. The component is
-// pure presentational (no Firestore, no side effects), so it's
-// safe to import directly from tests. See
-// src/screens/WeddingDay.owner-picker.test.jsx for the regression
-// suite that locks in the 新人自己 optgroup behaviour.
-export function HelperPicker({ helpers = [], ownerNames, value = [], onChange }) {
-  const [showCustom, setShowCustom] = useState(false);
-  const add = (h) => {
-    if (value.find((x) => x.id === h.id)) return;
-    onChange([...value, h]);
-  };
-  const remove = (id) => onChange(value.filter((x) => x.id !== id));
-
-  // 2026-07-22 — Build deduped option list (same logic as before
-  // but pulled out so we can show it even when helpers.length is 0).
-  // Same person can appear in both /helpers and /pendingInvites
-  // (registered email pending acceptance vs. just an invited email),
-  // often with different doc ids. We dedupe on email — when both
-  // exist, prefer the /helpers row (uid-keyed).
-  const picked = new Set(value.map((v) => v.id));
-  const byEmail = new Map();
-  helpers.forEach((h) => {
-    const key = (h.email || h.id || '').toLowerCase();
-    if (!key || picked.has(h.id)) return;
-    if (h.status === 'revoked') return;
-    const cur = byEmail.get(key);
-    if (!cur || (h._src === 'helpers' && cur._src !== 'helpers')) {
-      byEmail.set(key, h);
-    }
-  });
-  const list = Array.from(byEmail.values()).sort((a, b) =>
-    (a.displayName || a.email).localeCompare(b.displayName || b.email),
-  );
-
-  return (
-    <div>
-      <label className="text-xs font-bold text-slate-600 mb-1 block">
-        兄弟姊妹 / 負責人
-      </label>
-      <div className="flex flex-wrap gap-1.5 mb-1.5">
-        {value.map((h) => (
-          <span
-            key={h.id}
-            className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full border ${
-              h.id === 'owner-boy' || h.id === 'owner-girl'
-                ? 'bg-rose-100 text-rose-700 border-rose-200'
-                : 'bg-indigo-100 text-indigo-700 border-indigo-200'
-            }`}
-          >
-            <span>{h.name || h.id}</span>
-            <button
-              type="button"
-              onClick={() => remove(h.id)}
-              className="leading-none opacity-70 hover:opacity-100"
-              aria-label="移除"
-            >
-              ✕
-            </button>
-          </span>
-        ))}
-        {value.length === 0 && (
-          <span className="text-xs text-slate-400">未分配</span>
-        )}
-      </div>
-      {/* 2026-08-01 — Owner (couple) optgroup above the helper list.
-          Only render the optgroup if the user has set at least one
-          name. Couples who haven't filled in the names yet won't see
-          this — the fallback text nudges them to MyProfile. */}
-      {ownerNames && (ownerNames.boyName || ownerNames.girlName) && (
-        <select
-          value=""
-          onChange={(e) => {
-            const id = e.target.value;
-            if (!id) return;
-            const list = [
-              ownerNames.boyName && { id: 'owner-boy', name: ownerNames.boyName, uid: 'owner-boy' },
-              ownerNames.girlName && { id: 'owner-girl', name: ownerNames.girlName, uid: 'owner-girl' },
-            ].filter(Boolean);
-            const owner = list.find((x) => x.id === id);
-            if (owner) add(owner);
-          }}
-          className="w-full p-2 rounded-lg border border-rose-200 text-xs bg-rose-50/40 mb-1.5"
-        >
-          <option value="">+ 新人自己...</option>
-          {ownerNames.boyName && (
-            <option value="owner-boy">🤵 {ownerNames.boyName}</option>
-          )}
-          {ownerNames.girlName && (
-            <option value="owner-girl">👰 {ownerNames.girlName}</option>
-          )}
-        </select>
-      )}
-      {/* 2026-07-22 — Always-on dropdown. Was hidden when
-          helpers.length === 0, which pushed couples into the
-          free-text input. Now we render it always so couples
-          see "this is the way to assign helpers" even before
-          they've invited anyone. When list is empty, the
-          dropdown is disabled and the helper text below points
-          them at the helpers manager. */}
-      <select
-        value=""
-        onChange={(e) => {
-          const hid = e.target.value;
-          const h = helpers.find((x) => x.id === hid);
-          if (h) add({
-            id: h.id,
-            name: h.displayName || h.name || h.email || '?',
-            uid: h.helperUid || '',
-          });
-        }}
-        disabled={list.length === 0}
-        className="w-full p-2 rounded-lg border border-slate-300 text-xs bg-white disabled:bg-slate-50 disabled:text-slate-400"
-      >
-        {list.length > 0 ? (
-          <>
-            <option value="">+ 從已邀請嘅兄弟姊妹加入...</option>
-            {list.map((h) => {
-              const accepted = h.status === 'active';
-              return (
-                <option key={h.id} value={h.id}>
-                  {h.displayName || h.name || h.email}
-                  {!accepted ? '  (待接受)' : ''}
-                </option>
-              );
-            })}
-          </>
-        ) : (
-          <option value="">未邀請任何兄弟姊妹 (去主控台邀請)</option>
-        )}
-      </select>
-      {list.length === 0 && (
-        <p className="text-[10px] text-amber-600 mt-1 leading-relaxed">
-          💡 去主控台點「兄弟姊妹」→「邀請」加入常用嘅助手，之後就可以喺度直接指派。
-        </p>
-      )}
-      {/* 2026-07-22 — Opt-in custom-name input. Demoted from
-          always-visible to a "+ 自訂" toggle. The dropdown is
-          now the primary path; this is the escape hatch for
-          on-the-fly names like "表姊 KC" who isn't in the app
-          yet. */}
-      {showCustom ? (
-        <div className="mt-1.5 flex gap-1">
-          <input
-            type="text"
-            autoFocus
-            placeholder="自行輸入名 (例: 表姊 KC)"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && e.currentTarget.value.trim()) {
-                const name = e.currentTarget.value.trim();
-                const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-                add({ id, name, uid: '' });
-                e.currentTarget.value = '';
-                e.preventDefault();
-              }
-            }}
-            className="flex-1 p-2 rounded-lg border border-slate-300 text-xs"
-          />
-          <button
-            type="button"
-            onClick={() => setShowCustom(false)}
-            className="px-2 text-xs text-slate-400 hover:text-slate-700"
-            title="取消自訂"
-          >
-            ✕
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setShowCustom(true)}
-          className="mt-1 text-[10px] text-slate-500 hover:text-indigo-600 underline"
-        >
-          + 自行輸入名 (不在已邀請名單內)
-        </button>
-      )}
-    </div>
-  );
-}
 
 // 2026-08-21 — Pure helper for the location chip row. Extracted
 // from the RundownTab useMemo so it can be unit-tested without
@@ -403,12 +161,44 @@ export function buildRundownLocationChips(entries) {
   return { labels, perCount };
 }
 
+// Module-level on purpose: when this was declared inside RundownTab,
+// every parent render made a new component type and remounted all rows,
+// which threw away an edit in progress in 自訂 mode.
+function RundownListDnD({ list, onReordered, children }) {
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleDragEnd(event) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIdx = list.findIndex((e) => e.id === active.id);
+    const newIdx = list.findIndex((e) => e.id === over.id);
+    if (oldIdx < 0 || newIdx < 0) return;
+    onReordered(arrayMove(list, oldIdx, newIdx));
+  }
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <SortableContext items={list.map((e) => e.id)} strategy={verticalListSortingStrategy}>
+        {children}
+      </SortableContext>
+    </DndContext>
+  );
+}
+
 function RundownTab({
   entries,
   onUpsert,
   onDelete,
   onReorder,
   onSetOrders,
+  onBulkUpsert,
+  onBulkDelete,
+  people = [],
+  showToast,
   helpers,
   ownerNames,
   vendors = [],
@@ -427,6 +217,11 @@ function RundownTab({
   onFocusedCommentHandled = null,
 }) {
   const [editing, setEditing] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [duplicating, setDuplicating] = useState(null);
+  const [filterPerson, setFilterPerson] = useState('all');
+  const [search, setSearch] = useState('');
+  const [keptSeparate, setKeptSeparate] = useState([]);
   const [filterGroup, setFilterGroup] = useState('all');
   const [filterAssigned, setFilterAssigned] = useState('all');
   // 2026-08-21 — Filter by location (女家 / 男家 / 宴會廳 / 等).
@@ -473,6 +268,80 @@ function RundownTab({
     (e) => !e.assignedHelpers || e.assignedHelpers.length === 0,
   ).length;
 
+  const noLocationCount = (entries || []).filter((e) => !(e.location || '').trim()).length;
+
+  // Who can be filtered on: everyone assigned somewhere, plus known
+  // roles that appear only as a 「（兄弟）…」 title prefix.
+  const peopleByEntry = useMemo(() => {
+    const names = new Map();
+    [
+      ...ownerAssignees(ownerNames).map((o) => o.name),
+      ...dedupeHelpers(helpers || []).map(helperLabel),
+      ...people.map((p) => p.name),
+    ].forEach((n) => names.set(nameKey(n), n));
+    (entries || []).forEach((e) =>
+      (e.assignedHelpers || []).forEach((h) => {
+        if (h.name && !names.has(nameKey(h.name))) names.set(nameKey(h.name), h.name);
+      }),
+    );
+    const known = new Set(names.keys());
+    const keys = new Map();
+    const tally = new Map();
+    (entries || []).forEach((e) => {
+      const k = entryPeopleKeys(e, known);
+      keys.set(e.id, k);
+      k.forEach((x) => tally.set(x, (tally.get(x) || 0) + 1));
+    });
+    const options = Array.from(tally, ([key, count]) => ({
+      key,
+      count,
+      name: names.get(key) || key,
+    })).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+    return { keys, options };
+  }, [entries, helpers, ownerNames, people]);
+
+  const mergeOffers = useMemo(
+    () =>
+      findMergeOffers(entries || [], helpers || [], ownerNames).filter(
+        (o) => !keptSeparate.includes(nameKey(o.name)),
+      ),
+    [entries, helpers, ownerNames, keptSeparate],
+  );
+
+  const reportFailure = (err) => {
+    // eslint-disable-next-line no-console
+    console.warn('rundown save failed:', err?.message);
+    showToast?.('⚠️ 儲存失敗，請檢查網絡再試');
+  };
+  // Not awaited: an offline write only settles once back online.
+  const save = (data) => {
+    Promise.resolve(onUpsert(data)).catch(reportFailure);
+  };
+  const saveMany = (items) => {
+    Promise.resolve(
+      onBulkUpsert ? onBulkUpsert(items) : Promise.all(items.map((d) => onUpsert(d))),
+    ).catch(reportFailure);
+  };
+  const deleteMany = (ids) => {
+    Promise.resolve(
+      onBulkDelete ? onBulkDelete(ids) : Promise.all(ids.map((id) => onDelete(id))),
+    ).catch(reportFailure);
+  };
+
+  const filtersActive =
+    filterGroup !== 'all' ||
+    filterLocation !== 'all' ||
+    filterAssigned !== 'all' ||
+    filterPerson !== 'all' ||
+    search.trim() !== '';
+  const clearFilters = () => {
+    setFilterGroup('all');
+    setFilterLocation('all');
+    setFilterAssigned('all');
+    setFilterPerson('all');
+    setSearch('');
+  };
+
   const sorted = useMemo(() => {
     let s = [...(entries || [])];
     if (sortMode === 'manual') {
@@ -495,11 +364,26 @@ function RundownTab({
     }
     if (filterGroup !== 'all') s = s.filter((e) => (e.group || 'prep') === filterGroup);
     if (filterLocation !== 'all')
-      s = s.filter((e) => (e.location || '').trim() === filterLocation);
+      s = s.filter(
+        (e) => (e.location || '').trim().toLowerCase() === filterLocation.toLowerCase(),
+      );
     if (filterAssigned === 'unassigned')
       s = s.filter((e) => !e.assignedHelpers || e.assignedHelpers.length === 0);
+    if (filterAssigned === 'no-location') s = s.filter((e) => !(e.location || '').trim());
+    if (filterPerson !== 'all')
+      s = s.filter((e) => peopleByEntry.keys.get(e.id)?.has(filterPerson));
+    if (search.trim()) s = s.filter((e) => matchesSearch(e, search));
     return s;
-  }, [entries, filterGroup, filterLocation, filterAssigned, sortMode]);
+  }, [
+    entries,
+    filterGroup,
+    filterLocation,
+    filterAssigned,
+    filterPerson,
+    search,
+    peopleByEntry,
+    sortMode,
+  ]);
 
   const counts = useMemo(() => {
     const out = { all: (entries || []).length };
@@ -533,35 +417,6 @@ function RundownTab({
     });
     if (writes.length === 0) return;
     onSetOrders?.(writes);
-  }
-
-  // 2026-07-22 — Per-row dnd-kit drag handle. Each row gets
-  // its own DragEnd handler via a ref-pattern because we need
-  // access to the local `sorted` array. We expose a wrapper
-  // that handles drag for the whole list.
-  function RundownListDnD({ list, children }) {
-    const sensors = useSensors(
-      useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-      useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
-      useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-    );
-
-    function handleDragEnd(event) {
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-      const oldIdx = list.findIndex((e) => e.id === active.id);
-      const newIdx = list.findIndex((e) => e.id === over.id);
-      if (oldIdx < 0 || newIdx < 0) return;
-      persistManualOrder(arrayMove(list, oldIdx, newIdx));
-    }
-
-    return (
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={list.map((e) => e.id)} strategy={verticalListSortingStrategy}>
-          {children}
-        </SortableContext>
-      </DndContext>
-    );
   }
 
   return (
@@ -636,9 +491,37 @@ function RundownTab({
           <FilterPill
             active={filterAssigned === 'unassigned'}
             onClick={() => setFilterAssigned(filterAssigned === 'unassigned' ? 'all' : 'unassigned')}
-            label={`⚠️ 未分配 (${unassignedCount})`}
+            label={`⚠️ 未分配負責人 (${unassignedCount})`}
           />
         )}
+        {noLocationCount > 0 && (
+          <FilterPill
+            active={filterAssigned === 'no-location'}
+            onClick={() => setFilterAssigned(filterAssigned === 'no-location' ? 'all' : 'no-location')}
+            label={`📍 未填地點 (${noLocationCount})`}
+          />
+        )}
+        <select
+          aria-label="按負責人篩選"
+          value={filterPerson}
+          onChange={(e) => setFilterPerson(e.target.value)}
+          className="text-xs font-bold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600 max-w-[12rem]"
+        >
+          <option value="all">👥 全部負責人</option>
+          {peopleByEntry.options.map((o) => (
+            <option key={o.key} value={o.key}>
+              {o.name} ({o.count})
+            </option>
+          ))}
+        </select>
+        <input
+          type="search"
+          aria-label="搜尋流程"
+          placeholder="🔍 搜尋標題／備註／音樂"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-white w-48"
+        />
         {/* 2026-07-22 — sort mode toggle. Same pattern as 歌單/物資. */}
         <div className="inline-flex rounded-lg border border-slate-300 bg-white overflow-hidden text-xs ml-auto">
           <button
@@ -670,22 +553,85 @@ function RundownTab({
         </div>
       </div>
 
-      <NewEntryRow
+      {adding ? (
+        <RundownEntryForm
+          mode="new"
+          entries={entries || []}
+          helpers={helpers}
+          ownerNames={ownerNames}
+          people={people}
+          vendors={vendors}
+          onCancel={() => setAdding(false)}
+          onSubmit={(data) => {
+            save({ id: `rd-${Date.now()}`, ...data, createdAt: Date.now() });
+            setAdding(false);
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
+        >
+          <Plus className="w-4 h-4" /> 加入新流程
+        </button>
+      )}
+      <RundownBulkTools
+        entries={entries || []}
         helpers={helpers}
         ownerNames={ownerNames}
-        vendors={vendors}
-        onSubmit={(data) => {
-          onUpsert({ id: `rd-${Date.now()}`, ...data });
-        }}
+        people={people}
+        onAddMany={saveMany}
+        onRemoveMany={deleteMany}
       />
+
+      {mergeOffers.map((o) => (
+        <div
+          key={nameKey(o.name)}
+          className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex flex-wrap items-center gap-2"
+        >
+          <span className="flex-1 min-w-[200px]">
+            「{o.name}」喺 {o.updates.length} 項流程係自行輸入嘅名。佢同
+            {isOwnerId(o.target.id) ? '新人' : '已邀請嘅'}「{o.name}」係咪同一個人？
+            {!isOwnerId(o.target.id) && o.target.uid && ' 合併後，佢會喺自己嘅助手頁見到呢啲項目。'}
+          </span>
+          <button
+            type="button"
+            onClick={() => saveMany(o.updates)}
+            className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700"
+          >
+            係，合併
+          </button>
+          <button
+            type="button"
+            onClick={() => setKeptSeparate((k) => [...k, nameKey(o.name)])}
+            className="px-3 py-1.5 rounded-lg border border-amber-300 font-bold hover:bg-amber-100"
+          >
+            唔係
+          </button>
+        </div>
+      ))}
 
       {sorted.length === 0 && (
         <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-          暫無流程。加入例如「10:00 兄弟姊妹集合」嘅項目就會喺度出現。
+          {(entries || []).length > 0 && filtersActive ? (
+            <>
+              <p>{filterGroup !== 'all' ? '該分類暫無流程' : '冇符合篩選嘅流程'}</p>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mt-2 text-sm font-bold text-rose-600 hover:text-rose-700 underline"
+              >
+                清除篩選
+              </button>
+            </>
+          ) : (
+            '暫無流程。加入例如「10:00 兄弟姊妹集合」嘅項目就會喺度出現。'
+          )}
         </div>
       )}
       {sortMode === 'manual' ? (
-        <RundownListDnD list={sorted}>
+        <RundownListDnD list={sorted} onReordered={persistManualOrder}>
           <div className="space-y-2">
             {sorted.map((entry, idx) => (
               <SortableRow key={entry.id} id={entry.id}>
@@ -706,8 +652,17 @@ function RundownTab({
                     isEditing={editing === entry.id}
                     onEdit={() => setEditing(entry.id)}
                     onCancel={() => setEditing(null)}
+                    entries={entries || []}
+                    people={people}
+                    isDuplicating={duplicating === entry.id}
+                    onDuplicate={() => setDuplicating(entry.id)}
+                    onDuplicateCancel={() => setDuplicating(null)}
+                    onDuplicateSave={(data) => {
+                      save({ id: `rd-${Date.now()}`, ...data, createdAt: Date.now() });
+                      setDuplicating(null);
+                    }}
                     onSave={(data) => {
-                      onUpsert({ ...entry, ...data });
+                      save({ ...entry, ...data });
                       setEditing(null);
                     }}
                     onDelete={() => onDelete(entry.id)}
@@ -748,8 +703,17 @@ function RundownTab({
               isEditing={editing === entry.id}
               onEdit={() => setEditing(entry.id)}
               onCancel={() => setEditing(null)}
+              entries={entries || []}
+              people={people}
+              isDuplicating={duplicating === entry.id}
+              onDuplicate={() => setDuplicating(entry.id)}
+              onDuplicateCancel={() => setDuplicating(null)}
+              onDuplicateSave={(data) => {
+                save({ id: `rd-${Date.now()}`, ...data, createdAt: Date.now() });
+                setDuplicating(null);
+              }}
               onSave={(data) => {
-                onUpsert({ ...entry, ...data });
+                save({ ...entry, ...data });
                 setEditing(null);
               }}
               onDelete={() => onDelete(entry.id)}
@@ -801,6 +765,12 @@ function FilterPill({ active, onClick, label, className = '', ...rest }) {
 
 function RundownCard({
   entry,
+  entries = [],
+  people = [],
+  isDuplicating = false,
+  onDuplicate,
+  onDuplicateCancel,
+  onDuplicateSave,
   helpers,
   ownerNames,
   vendors = [],
@@ -832,143 +802,36 @@ function RundownCard({
   focusedCommentId = null,
   onFocusedCommentHandled = null,
 }) {
-  const [draft, setDraft] = useState({
-    startTime: entry.startTime || '12:00',
-    durationMin: entry.durationMin || 30,
-    title: entry.title || '',
-    location: entry.location || '',
-    notes: entry.notes || '',
-    group: entry.group || 'prep',
-    assignedHelpers: entry.assignedHelpers || [],
-    // 2026-08-09 — vendor assignment. Single-vendor shape:
-    // { uid, name } | null. uid is null when the owner typed a
-    // custom name (no real vendor account yet).
-    assignedVendor: entry.assignedVendor || null,
-  });
+  const [notesOpen, setNotesOpen] = useState(false);
+  const notes = entry.notes || '';
+  const notesAreLong = notes.length > 90 || notes.split('\n').length > 3;
 
-  // 2026-07-31 — Derive an end-time picker from the existing
-  // `durationMin` so the editor reads "5:30 AM → 6:00 AM" instead
-  // of the legacy "5:30 AM / 30 分鐘" mental-math pattern. Keeps
-  // `durationMin` in storage (no data migration) — the end picker
-  // re-derives it whenever startTime or endTime changes.
-  const draftEndTime = computeEndHHMM(draft.startTime, draft.durationMin);
-  const endBeforeStart =
-    parseHHMMToMinutes(draft.startTime) !== null &&
-    parseHHMMToMinutes(draftEndTime) !== null &&
-    parseHHMMToMinutes(draftEndTime) <= parseHHMMToMinutes(draft.startTime);
-
+  // The form mounts fresh on each open, so a cancelled edit leaves
+  // nothing behind.
   if (isEditing) {
     return (
-      <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3">
-        <div className="grid grid-cols-12 gap-3">
-          <input
-            type="time"
-            value={draft.startTime}
-            onChange={(e) => setDraft({ ...draft, startTime: e.target.value })}
-            className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
-          />
-          <div className="col-span-3 flex items-center justify-center text-slate-300 text-sm">
-            →
-          </div>
-          <input
-            type="time"
-            value={draftEndTime}
-            onChange={(e) => {
-              // User picks an end-time directly. Convert that into
-              // a duration so storage stays consistent.
-              const nextDur = computeMinutesBetween(draft.startTime, e.target.value);
-              setDraft({ ...draft, durationMin: nextDur });
-            }}
-            className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
-          />
-          <select
-            value={draft.group}
-            onChange={(e) => setDraft({ ...draft, group: e.target.value })}
-            className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm bg-white"
-          >
-            {Object.entries(RUNDOWN_GROUP_LABELS).map(([g, lbl]) => (
-              <option key={g} value={g}>
-                {lbl}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            placeholder="流程標題 (例: 兄弟姊妹集合)"
-            value={draft.title}
-            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
-          />
-          <input
-            type="text"
-            placeholder="地點 (例: 君悅酒店宴會廳)"
-            value={draft.location}
-            onChange={(e) => setDraft({ ...draft, location: e.target.value })}
-            className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
-          />
-          <textarea
-            rows="3"
-            placeholder="備註／要事先通知邊個／物資..."
-            value={draft.notes}
-            onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm resize-none"
-          />
-          <div className="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <HelperPicker
-              helpers={helpers}
-              ownerNames={ownerNames}
-              value={draft.assignedHelpers}
-              onChange={(ah) => setDraft({ ...draft, assignedHelpers: ah })}
-            />
-            <VendorPicker
-              vendors={vendors}
-              value={draft.assignedVendor}
-              onChange={(av) => setDraft({ ...draft, assignedVendor: av })}
-            />
-          </div>
-        </div>
-        <div className="flex justify-end gap-2">
-          <button
-            onClick={onCancel}
-            className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
-          >
-            取消
-          </button>
-          <button
-            onClick={() => {
-              if (!draft.title || endBeforeStart) return;
-              // 2026-08-09 — flatten the VendorPicker value
-              // ({uid, name}) to Firestore-friendly scalars.
-              // assignedVendorUid is what the rule checks for the
-              // assigned-vendor gate; assignedVendorName is for
-              // display. If uid is null (custom-typed placeholder)
-              // we still write the name but the rule will reject
-              // any vendor trying to comment until the name is
-              // replaced with a real uid.
-              const { assignedVendor, ...rest } = draft;
-              onSave({
-                ...rest,
-                assignedVendorUid: assignedVendor?.uid || null,
-                assignedVendorName: assignedVendor?.name || null,
-              });
-            }}
-            disabled={!draft.title || endBeforeStart}
-            className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
-          >
-            儲存
-          </button>
-        </div>
-      </div>
+      <RundownEntryForm
+        mode="edit"
+        initial={entry}
+        entries={entries}
+        helpers={helpers}
+        ownerNames={ownerNames}
+        people={people}
+        vendors={vendors}
+        onCancel={onCancel}
+        onSubmit={onSave}
+      />
     );
   }
 
   return (
-    // 2026-08-22 — data-rundown-title mirrors the
-    // SortableRow's data-row-id hook so tests can assert
-    // which rows are visible without depending on the
-    // SortableRow's dnd-kit ref. The attribute value is the
-    // entry.title (the same text users see) which makes the
-    // test assertions self-explanatory.
+    <>
+    {/* 2026-08-22 — data-rundown-title mirrors the
+        SortableRow's data-row-id hook so tests can assert
+        which rows are visible without depending on the
+        SortableRow's dnd-kit ref. The attribute value is the
+        entry.title (the same text users see) which makes the
+        test assertions self-explanatory. */}
     <div className="rounded-xl border border-slate-200 bg-white p-3.5 flex gap-3 items-start" data-rundown-title={entry.title}>
       {/* 2026-07-22 — reorder column. In manual sort mode
           (dragHandleProps provided), render a large drag handle
@@ -991,7 +854,8 @@ function RundownCard({
             onClick={onMoveUp}
             disabled={isFirst}
             className="hover:text-rose-500 disabled:opacity-20"
-            title="向上移"
+            title="提早 15 分鐘"
+            aria-label="提早 15 分鐘"
           >
             ▲
           </button>
@@ -1000,7 +864,8 @@ function RundownCard({
             onClick={onMoveDown}
             disabled={isLast}
             className="hover:text-rose-500 disabled:opacity-20"
-            title="向下移"
+            title="延遲 15 分鐘"
+            aria-label="延遲 15 分鐘"
           >
             ▼
           </button>
@@ -1030,7 +895,7 @@ function RundownCard({
       </div>
       <div className="flex-grow min-w-0">
         <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <span className="font-bold text-slate-800 truncate">{entry.title}</span>
+          <span className="font-bold text-slate-800 break-words min-w-0">{entry.title}</span>
           {entry.group && (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase tracking-wide">
               {RUNDOWN_GROUP_LABELS[entry.group] || entry.group}
@@ -1042,7 +907,7 @@ function RundownCard({
                 <span
                   key={h.id}
                   className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200"
-                  title={h.uid ? `已邀請 (uid: ${h.uid})` : '尚未邀請'}
+                  title={assigneeStatus(h, helpers)}
                 >
                   <Users className="w-2.5 h-2.5" />
                   {h.name || h.id}
@@ -1053,9 +918,9 @@ function RundownCard({
           {(!entry.assignedHelpers || entry.assignedHelpers.length === 0) && (
             <span
               className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200"
-              title="尚未分配 兄弟姊妹"
+              title="尚未分配負責人"
             >
-              ⚠️ 未分配
+              ⚠️ 未分配負責人
             </span>
           )}
           {/* 2026-08-09 — Vendor assignment pill. uid truthy means a
@@ -1076,10 +941,41 @@ function RundownCard({
             </span>
           )}
         </div>
-        {entry.notes && (
-          <p className="text-xs text-slate-500 whitespace-pre-wrap leading-relaxed">
-            {entry.notes}
-          </p>
+        {(entry.assignedHelpers || []).some((h) => h.task) && (
+          <ul className="text-xs text-slate-600 mb-1 space-y-0.5">
+            {entry.assignedHelpers
+              .filter((h) => h.task)
+              .map((h) => (
+                <li key={h.id} className="whitespace-pre-wrap break-words">
+                  <span className="font-bold text-indigo-700">{h.name}：</span>
+                  {h.task}
+                </li>
+              ))}
+          </ul>
+        )}
+        {entry.cue && (
+          <p className="text-xs font-bold text-violet-700 mb-1 break-words">🎵 {entry.cue}</p>
+        )}
+        {notes && (
+          <>
+            <p
+              className={`text-xs text-slate-500 whitespace-pre-wrap break-words leading-relaxed ${
+                notesAreLong && !notesOpen ? 'line-clamp-3' : ''
+              }`}
+            >
+              {notes}
+            </p>
+            {notesAreLong && (
+              <button
+                type="button"
+                onClick={() => setNotesOpen((v) => !v)}
+                aria-expanded={notesOpen}
+                className="text-xs font-bold text-rose-600 hover:text-rose-700 mt-0.5"
+              >
+                {notesOpen ? '收起' : '顯示全部'}
+              </button>
+            )}
+          </>
         )}
       </div>
       <div className="flex flex-col gap-1">
@@ -1110,6 +1006,15 @@ function RundownCard({
           aria-label="編輯"
         >
           <span className="text-xs">✏️</span>
+        </button>
+        <button
+          type="button"
+          onClick={onDuplicate}
+          className="p-1 text-slate-300 hover:text-slate-700 rounded"
+          title="複製"
+          aria-label="複製"
+        >
+          <Copy className="w-4 h-4" />
         </button>
         <button
           onClick={onDelete}
@@ -1146,158 +1051,22 @@ function RundownCard({
         </div>
       )}
     </div>
-  );
-}
-
-function NewEntryRow({ onSubmit, helpers, ownerNames, vendors = [] }) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({
-    startTime: '12:00',
-    endTime: '12:30',
-    durationMin: 30,
-    title: '',
-    location: '',
-    notes: '',
-    group: 'reception',
-    assignedHelpers: [],
-    // 2026-08-09 — vendor assignment for new rundown entries.
-    assignedVendor: null,
-  });
-
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
-      >
-        <Plus className="w-4 h-4" /> 加入新流程
-      </button>
-    );
-  }
-
-  // 2026-07-31 — Same `startTime → endTime` picker pattern as the
-  // inline editor. `endTime` lives in `draft` so we know which the
-  // user touched last; `durationMin` is derived on save so it stays
-  // in sync with storage.
-  const endBeforeStart =
-    parseHHMMToMinutes(draft.startTime) !== null &&
-    parseHHMMToMinutes(draft.endTime) !== null &&
-    parseHHMMToMinutes(draft.endTime) <= parseHHMMToMinutes(draft.startTime);
-
-  return (
-    <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3">
-      <div className="grid grid-cols-12 gap-3">
-        <input
-          type="time"
-          value={draft.startTime}
-          onChange={(e) => {
-            const nextStart = e.target.value;
-            // If the existing endTime is no longer after the new
-            // startTime, push it forward by the previous gap so the
-            // user doesn't lose their work to an invalid state.
-            const gap = parseHHMMToMinutes(draft.endTime) -
-              parseHHMMToMinutes(draft.startTime);
-            setDraft(
-              gap > 0
-                ? { ...draft, startTime: nextStart }
-                : { ...draft, startTime: nextStart, endTime: addMinutesToHHMM(nextStart, 30) },
-            );
-          }}
-          className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
+    {isDuplicating && (
+      <div className="mt-2">
+        <RundownEntryForm
+          mode="duplicate"
+          initial={entry}
+          entries={entries}
+          helpers={helpers}
+          ownerNames={ownerNames}
+          people={people}
+          vendors={vendors}
+          onCancel={onDuplicateCancel}
+          onSubmit={onDuplicateSave}
         />
-        <div className="col-span-3 flex items-center justify-center text-slate-300 text-sm">
-          →
-        </div>
-        <input
-          type="time"
-          value={draft.endTime}
-          onChange={(e) => setDraft({ ...draft, endTime: e.target.value })}
-          className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
-        />
-        <select
-          value={draft.group}
-          onChange={(e) => setDraft({ ...draft, group: e.target.value })}
-          className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm bg-white"
-        >
-          {Object.entries(RUNDOWN_GROUP_LABELS).map(([g, lbl]) => (
-            <option key={g} value={g}>{lbl}</option>
-          ))}
-        </select>
-        <input
-          type="text"
-          required
-          placeholder="流程標題"
-          value={draft.title}
-          onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-          className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="地點 (可選)"
-          value={draft.location}
-          onChange={(e) => setDraft({ ...draft, location: e.target.value })}
-          className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
-        />
-        <textarea
-          rows="2"
-          placeholder="備註"
-          value={draft.notes}
-          onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-          className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm resize-none"
-        />
-        <div className="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <HelperPicker
-            helpers={helpers}
-            ownerNames={ownerNames}
-            value={draft.assignedHelpers}
-            onChange={(ah) => setDraft({ ...draft, assignedHelpers: ah })}
-          />
-          <VendorPicker
-            vendors={vendors}
-            value={draft.assignedVendor}
-            onChange={(av) => setDraft({ ...draft, assignedVendor: av })}
-          />
-        </div>
       </div>
-      <div className="flex justify-end gap-2">
-        <button
-          onClick={() => setOpen(false)}
-          className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
-        >
-          取消
-        </button>
-        <button
-          onClick={() => {
-            if (!draft.title.trim()) return;
-            if (endBeforeStart) return;
-            // 2026-07-31 — Derive durationMin from the picked endTime
-            // so storage stays consistent with the legacy readers
-            // (render site uses durationMin to compute the end
-            // arrow).
-            const durationMin = computeMinutesBetween(
-              draft.startTime,
-              draft.endTime,
-            );
-            const { endTime: _ignored, assignedVendor, ...rest } = draft;
-            // 2026-08-09 — flatten VendorPicker value into
-            // assignedVendorUid/Name for Firestore.
-            onSubmit({
-              ...rest,
-              durationMin,
-              assignedVendorUid: assignedVendor?.uid || null,
-              assignedVendorName: assignedVendor?.name || null,
-              createdAt: Date.now(),
-            });
-            setDraft({ startTime: '12:00', endTime: '12:30', durationMin: 30, title: '', location: '', notes: '', group: 'reception', assignedHelpers: [], assignedVendor: null });
-            setOpen(false);
-          }}
-          disabled={!draft.title.trim() || endBeforeStart}
-          className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:bg-slate-300 disabled:cursor-not-allowed"
-        >
-          新增
-        </button>
-      </div>
-    </div>
+    )}
+    </>
   );
 }
 
@@ -1315,6 +1084,7 @@ const RESOURCE_CATEGORIES = {
 };
 
 function ResourcesTab({
+  people = [],
   items,
   onUpsert,
   onDelete,
@@ -1601,6 +1371,7 @@ function ResourcesTab({
       </div>
 
       <NewResourceRow
+        people={people}
         helpers={helpers}
         ownerNames={ownerNames}
         vendors={vendors}
@@ -1713,6 +1484,7 @@ function ResourcesTab({
                 ))}
                 {editing && (items || []).some((i) => i.id === editing) && (
                   <EditResourceRow
+                    people={people}
                     key={editing}
                     item={(items || []).find((i) => i.id === editing)}
                     helpers={helpers}
@@ -1808,6 +1580,7 @@ function ResourcesTab({
               ))}
               {editing && (items || []).some((i) => i.id === editing) && (
                 <EditResourceRow
+                    people={people}
                   key={editing}
                   item={(items || []).find((i) => i.id === editing)}
                   helpers={helpers}
@@ -1836,7 +1609,7 @@ function ResourcesTab({
   );
 }
 
-function NewResourceRow({ onSubmit, helpers, ownerNames, vendors = [] }) {
+function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = [] }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({
     label: '',
@@ -1897,6 +1670,7 @@ function NewResourceRow({ onSubmit, helpers, ownerNames, vendors = [] }) {
         />
         <div className="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
           <HelperPicker
+            people={people}
             helpers={helpers}
             ownerNames={ownerNames}
             value={draft.assignedHelpers}
@@ -1957,7 +1731,7 @@ function NewResourceRow({ onSubmit, helpers, ownerNames, vendors = [] }) {
  * caller merges it into Firestore via onUpsert. We deliberately
  * re-use the onUpsert path so the save logic stays single-source.
  */
-function EditResourceRow({ item, helpers, ownerNames, vendors = [], onSave, onCancel }) {
+function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [], onSave, onCancel }) {
   const [label, setLabel] = useState(item.label || '');
   const [qty, setQty] = useState(item.qty || '');
   const [category, setCategory] = useState(item.category || 'other');
@@ -2048,6 +1822,7 @@ function EditResourceRow({ item, helpers, ownerNames, vendors = [], onSave, onCa
         />
         <div className="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
           <HelperPicker
+            people={people}
             helpers={helpers}
             ownerNames={ownerNames}
             value={assignedHelpers}
@@ -3528,6 +3303,9 @@ export function WeddingDay({
   onDeleteRundown,
   onReorderRundown,
   onSetRundownPositions,
+  // Template / import / merge: many entries in one atomic batch.
+  onBulkUpsertRundown,
+  onBulkDeleteRundown,
   onUpsertResource,
   onDeleteResource,
   onToggleResource,
@@ -3588,6 +3366,14 @@ export function WeddingDay({
   onFocusedCommentHandled = null,
 }) {
   const [active, setActive] = useState('rundown');
+
+  // Name-only people and roles, shared by 大日流程 and 物資: a name
+  // typed once in either tab is selectable in both from then on.
+  const namedPeople = useMemo(
+    () =>
+      collectNameOnlyPeople([...(rundown || []), ...(resources || [])], helpers, ownerNames),
+    [rundown, resources, helpers, ownerNames],
+  );
 
   // 2026-08-17 — Manus A8: bell-click deep-link focus. Effect:
   //   1. Switch the active subtab to whichever kind the alert is for.
@@ -3651,6 +3437,10 @@ export function WeddingDay({
         {active === 'rundown' && (
           <RundownTab
             entries={rundown}
+            people={namedPeople}
+            showToast={showToast}
+            onBulkUpsert={onBulkUpsertRundown}
+            onBulkDelete={onBulkDeleteRundown}
             onUpsert={onUpsertRundown}
             onDelete={onDeleteRundown}
             onReorder={onReorderRundown}
@@ -3677,6 +3467,7 @@ export function WeddingDay({
         {active === 'resources' && (
           <ResourcesTab
             items={resources}
+            people={namedPeople}
             onUpsert={onUpsertResource}
             onDelete={onDeleteResource}
             onToggle={onToggleResource}

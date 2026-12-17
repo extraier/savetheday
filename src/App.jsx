@@ -3291,6 +3291,35 @@ export default function App() {
   // Per-collection wrappers — pass these to <WeddingDay/>:
   const handleUpsertRundown = (d) => upsertWeddingDoc('rundown', d);
   const handleDeleteRundown = (id) => deleteWeddingDoc('rundown', id);
+  // 2026-12-17 — Bulk rundown writes (template, import, merging a
+  // duplicate person, undo). A batch is all-or-nothing, so a failure
+  // can't leave half a template behind. Firestore allows 500 per batch.
+  const runRundownBatches = async (rows, apply) => {
+    if (!user || !currentEvent?.id) throw new Error('No event selected');
+    for (let i = 0; i < rows.length; i += 400) {
+      const batch = writeBatch(db);
+      rows.slice(i, i + 400).forEach((row) => apply(batch, row));
+      await batch.commit();
+    }
+  };
+  const rundownDoc = (id) =>
+    doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'rundown', id);
+  const handleBulkUpsertRundown = (items) =>
+    runRundownBatches(items, (batch, { id, ...rest }) =>
+      batch.set(
+        rundownDoc(id),
+        {
+          ...rest,
+          eventId: currentEvent.id,
+          eventName: currentEvent.name || null,
+          eventDate: currentEvent.date || null,
+          updatedAt: Date.now(),
+        },
+        { merge: true },
+      ),
+    );
+  const handleBulkDeleteRundown = (ids) =>
+    runRundownBatches(ids, (batch, id) => batch.delete(rundownDoc(id)));
   // 2026-07-27 — Migrated to event-scoped path.
   const handleReorderRundown = async (id, direction) => {
     if (!user || !id || !currentEvent?.id) return;
@@ -5376,6 +5405,8 @@ export default function App() {
                 // 2026-07-22b — drag-and-drop reorder for
                 // 大日流程.
                 onSetRundownPositions={handleSetRundownPositions}
+                onBulkUpsertRundown={handleBulkUpsertRundown}
+                onBulkDeleteRundown={handleBulkDeleteRundown}
                 onUpsertResource={handleUpsertResource}
                 onDeleteResource={handleDeleteResource}
                 onToggleResource={handleToggleResource}

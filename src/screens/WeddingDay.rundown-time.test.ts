@@ -1,12 +1,6 @@
 // 2026-07-31 — Smoke tests for the time-arithmetic helpers introduced
 // when the Rundown editor switched from a "start + duration in
-// minutes" UI to a "start → end" UI. The helpers live in
-// WeddingDay.jsx (the file size made splitting them out of the
-// component infeasible; this test file imports them indirectly by
-// re-declaring the same functions).
-//
-// If the helpers ever leave WeddingDay.jsx, this file's `reimported`
-// block should switch from a re-declaration to a real import.
+// minutes" UI to a "start → end" UI. They live in lib/rundownPure.
 //
 // We test:
 //
@@ -27,41 +21,12 @@
 
 import { describe, it, expect } from 'vitest';
 
-// Re-declarations kept in lock-step with src/screens/WeddingDay.jsx.
-// If you change one, change both.
-function parseHHMMToMinutes(s: unknown): number | null {
-  if (typeof s !== 'string') return null;
-  const m = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return null;
-  const h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (h < 0 || h > 24 || min < 0 || min > 59) return null;
-  return h * 60 + min;
-}
-
-function addMinutesToHHMM(startHHMM: string, addMin: number): string {
-  const base = parseHHMMToMinutes(startHHMM);
-  const delta = Number.isFinite(addMin) ? addMin : 0;
-  if (base === null) return startHHMM || '';
-  const total = base + delta;
-  const wrapped = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
-  const hh = Math.floor(wrapped / 60);
-  const mm = wrapped % 60;
-  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-}
-
-function computeEndHHMM(startHHMM: string, durationMin: number): string {
-  if (!startHHMM) return '';
-  return addMinutesToHHMM(startHHMM, durationMin || 0);
-}
-
-function computeMinutesBetween(startHHMM: string, endHHMM: string): number {
-  const a = parseHHMMToMinutes(startHHMM);
-  const b = parseHHMMToMinutes(endHHMM);
-  if (a === null || b === null) return 30;
-  const diff = b >= a ? b - a : b + 24 * 60 - a;
-  return Math.max(5, Math.min(diff, 24 * 60));
-}
+import {
+  addMinutesToHHMM,
+  computeEndHHMM,
+  computeMinutesBetween,
+  parseHHMMToMinutes,
+} from '../lib/rundownPure';
 
 describe('parseHHMMToMinutes', () => {
   it('parses midnight as 0 minutes', () => {
@@ -143,10 +108,8 @@ describe('computeMinutesBetween (round-trip)', () => {
     expect(computeMinutesBetween('23:00', '01:00')).toBe(120);
   });
 
-  it('clamps the duration into [5, 1440] minutes', () => {
-    expect(computeMinutesBetween('00:00', '00:01')).toBe(5);   // too short → clamp
-    expect(computeMinutesBetween('00:00', '00:00')).toBe(5);   // same time → clamp
-    // >24h isn't possible with valid HH:MM, so just confirm 1440 clamp
+  it('keeps short gaps exact instead of rounding them up to 5 minutes', () => {
+    expect(computeMinutesBetween('16:30', '16:33')).toBe(3);
     expect(computeMinutesBetween('00:00', '23:59')).toBe(1439);
   });
 

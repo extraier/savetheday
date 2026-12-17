@@ -586,6 +586,17 @@ function HelperBigDayTab({
                 {e.location && (
                   <p className="text-xs text-slate-600 mb-1">📍 {e.location}</p>
                 )}
+                {(e.assignedHelpers || [])
+                  .filter((h) => h?.task && h.uid === currentUser?.uid)
+                  .map((h) => (
+                    <p
+                      key={h.id}
+                      className="text-xs font-bold text-indigo-700 mb-1 whitespace-pre-wrap"
+                    >
+                      你負責：{h.task}
+                    </p>
+                  ))}
+                {e.cue && <p className="text-xs text-violet-700 mb-1">🎵 {e.cue}</p>}
                 {e.notes && (
                   <p className="text-xs text-slate-500 whitespace-pre-wrap">
                     {e.notes}
