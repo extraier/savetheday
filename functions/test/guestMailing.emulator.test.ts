@@ -99,13 +99,23 @@ describe.skipIf(!RUN)('one-click sending on the Firestore emulator', () => {
   });
 
   it('retries a refusal, but never an email that may have gone out', async () => {
-    send.mockResolvedValueOnce({ ok: false, sent: false, error: '400' })
+    send.mockResolvedValueOnce({ ok: false, sent: false, error: 'bad address', statusCode: 400 })
       .mockResolvedValueOnce({ ok: false, sent: false, error: 'timeout', uncertain: true });
     await call('sendGuestEmails', { kind: 'invitation', guestDocIds: ['a', 'b'] });
     expect((await guestRef('a').get()).data()!.inviteStatus).toBe('failed');
     expect((await guestRef('b').get()).data()!.inviteStatus).toBe('unknown');
     const { recipients } = await call('previewGuestEmails', { kind: 'invitation' });
     expect(recipients.map((r: { guestDocId: string }) => r.guestDocId).sort()).toEqual(['a', 'p']);
+  });
+
+  it('stops at a mail service failure and leaves the rest unsent', async () => {
+    send.mockResolvedValue({ ok: false, sent: false, error: 'Unauthorized', statusCode: 401 });
+    const result = await call('sendGuestEmails', { kind: 'invitation', guestDocIds: ['a', 'b', 'p'] });
+    expect(result).toEqual({ results: [{ guestDocId: 'a', status: 'failed' }], serviceError: '401' });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((await guestRef('b').get()).data()!.inviteStatus).toBeUndefined();
+    const { recipients } = await call('previewGuestEmails', { kind: 'invitation' });
+    expect(recipients).toHaveLength(3);
   });
 
   it('skips guests the invitation editor already wrote to', async () => {

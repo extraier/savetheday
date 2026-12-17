@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REMINDER_GAP_MS, mailUnits, planMailing, type MailGuest } from '../src/guestMailing.pure';
+import { REMINDER_GAP_MS, isServiceFailure, mailUnits, serviceErrorCode, planMailing, type MailGuest } from '../src/guestMailing.pure';
 import { shareLinkExpiry } from '../src/shareTokenPure';
 
 const NOW = Date.parse('2027-01-01T00:00:00Z');
@@ -44,6 +44,19 @@ describe('who gets a reminder', () => {
   it('counts a reply from the parent for a member written to directly', () => {
     const parent = g('p', { isHouseholdParent: true, householdId: 'P', email: '', rsvpStatus: 'attending' });
     expect(plan('reminder', [parent, g('k', { ...sent, householdId: 'P' })]).to).toEqual([]);
+  });
+});
+
+describe('isServiceFailure', () => {
+  it('separates a refused service from a refused address', () => {
+    expect([401, 403, 429, 503, undefined].map((statusCode) => isServiceFailure({ statusCode }))).toEqual(Array(5).fill(true));
+    expect(isServiceFailure({ statusCode: 400 })).toBe(false);
+    expect(isServiceFailure({ uncertain: true })).toBe(false);
+  });
+  it('tells used-up credits from a bad key', () => {
+    expect(serviceErrorCode({ statusCode: 401, error: 'Maximum credits exceeded' })).toBe('401-credits');
+    expect(serviceErrorCode({ statusCode: 401, error: 'The provided authorization grant is invalid' })).toBe('401');
+    expect(serviceErrorCode({})).toBe('network');
   });
 });
 
