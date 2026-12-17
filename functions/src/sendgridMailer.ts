@@ -82,6 +82,8 @@ export interface SendViaSendgridResult {
   error?: string;
   /** No answer came back, so the email may or may not have gone out. */
   uncertain?: boolean;
+  /** HTTP status of a refusal. */
+  statusCode?: number;
 }
 
 /**
@@ -193,12 +195,14 @@ export async function sendViaSendgrid(input: SendViaSendgridInput): Promise<Send
     };
   } catch (err) {
     const e = err as { response?: unknown; code?: unknown };
+    const statusCode = e?.response && Number.isInteger(e.code) ? (e.code as number) : undefined;
     const neverLeft = ['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN'].includes(String(e?.code));
     return {
       ok: false,
       sent: false,
       error: formatSendgridError(err),
       uncertain: !e?.response && !neverLeft,
+      statusCode,
     };
   }
 }

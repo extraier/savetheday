@@ -59,6 +59,17 @@ describe('one-click sending', () => {
     expect(sends()).toHaveLength(2);
   });
 
+  it('stops and blames the mail service, not the address, when the service refuses', async () => {
+    calls.handlers.sendGuestEmails = ({ guestDocIds }) => ({
+      results: [{ guestDocId: guestDocIds[0], status: 'failed' }], serviceError: '401',
+    });
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: '寄出 45 封電郵' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('錯誤編號：401');
+    expect(screen.queryByText(/請檢查電郵地址/)).toBeNull();
+    expect(sends()).toHaveLength(1);
+  });
+
   it('warns when earlier sends were never recorded', async () => {
     const preview = calls.handlers.previewGuestEmails;
     calls.handlers.previewGuestEmails = () => ({ ...preview(), unrecordedSends: true });

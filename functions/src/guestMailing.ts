@@ -14,7 +14,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { OwnershipError, assertOwnerOrCoOwner, readExpiresAtMillis, readRsvpDeadline } from './guestExperience.pure';
 import {
-  MAX_PER_CALL, mailUnits, planMailing, skipReason,
+  MAX_PER_CALL, isServiceFailure, mailUnits, planMailing, skipReason,
   type MailGuest, type MailingKind, type MailStatus, type MailUnit,
 } from './guestMailing.pure';
 import { buildShareUrl, deliverInvitation, loadOwnerProfile, type DeliveryContext } from './invitations';
@@ -140,7 +140,7 @@ export const sendGuestEmails = onCall(
     memory: '512MiB',
     secrets: [SMTP_URL, SMTP_FROM, APP_BASE_URL, LINK_SECRET],
   },
-  async (req): Promise<{ results: SendOutcome[] }> => {
+  async (req): Promise<{ results: SendOutcome[]; serviceError?: string }> => {
     const kind = readKind(req.data?.kind);
     const wanted = req.data?.guestDocIds;
     if (!Array.isArray(wanted) || wanted.length === 0 || wanted.length > MAX_PER_CALL) {
@@ -170,6 +170,7 @@ export const sendGuestEmails = onCall(
     };
 
     const results: SendOutcome[] = [];
+    let serviceError: string | undefined;
     for (const guestDocId of new Set(wanted.map(String))) {
       const unit = units.get(guestDocId);
       const claimed = unit && await claim(wedding, kind, unit, opened);
@@ -177,7 +178,12 @@ export const sendGuestEmails = onCall(
         results.push({ guestDocId, status: 'skipped' });
         continue;
       }
-      results.push({ guestDocId, status: await deliver(ctx, kind, claimed, notice, wedding) });
+      const outcome = await deliver(ctx, kind, claimed, notice, wedding);
+      results.push({ guestDocId, status: outcome.status });
+      if (outcome.serviceError) {
+        serviceError = outcome.serviceError;
+        break;
+      }
     }
     const sent = results.filter((r) => r.status === 'sent').length;
     if (kind === 'invitation' && sent > 0) {
@@ -186,7 +192,7 @@ export const sendGuestEmails = onCall(
         { merge: true },
       );
     }
-    return { results };
+    return serviceError ? { results, serviceError } : { results };
   },
 );
 
@@ -214,8 +220,9 @@ async function claim(
 
 async function deliver(
   ctx: DeliveryContext, kind: MailingKind, unit: MailUnit, notice: string, wedding: Wedding,
-): Promise<MailStatus> {
+): Promise<{ status: MailStatus; serviceError?: string }> {
   let status: MailStatus = 'failed';
+  let serviceError: string | undefined;
   try {
     const result = await deliverInvitation(ctx, unit.contact, unit.members, {
       notice,
@@ -224,6 +231,8 @@ async function deliver(
     if (result.ok) status = 'sent';
     else {
       if (result.uncertain) status = 'unknown';
+      // Only the code goes to the couple; the provider's text stays in the log.
+      else if (isServiceFailure(result)) serviceError = String(result.statusCode ?? 'network');
       console.error(`[sendGuestEmails] ${status}:`, result.error);
     }
   } catch (err) {
@@ -234,7 +243,7 @@ async function deliver(
   await wedding.eventRef.collection('guests').doc(unit.contact.docId)
     .update({ [FIELDS[kind].status]: status, [FIELDS[kind].at]: Timestamp.now() })
     .catch((err) => console.error('[sendGuestEmails] could not record the result:', err));
-  return status;
+  return { status, serviceError };
 }
 
 export const createGuestShareLink = onCall(

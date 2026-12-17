@@ -32,14 +32,16 @@ export const SEND_CHUNK = 20;
 
 /**
  * Send in small calls so one slow request cannot lose the whole run.
- * The server refuses repeats, so stopping halfway is safe.
+ * The server refuses repeats, so stopping halfway is safe. A mail
+ * service failure stops the run: the rest would fail the same way.
  */
 export async function sendInChunks(ids, sendChunk, onProgress) {
   const totals = { sent: 0, failed: 0, unknown: 0, skipped: 0 };
   for (let i = 0; i < ids.length; i += SEND_CHUNK) {
-    const results = await sendChunk(ids.slice(i, i + SEND_CHUNK));
+    const { results, serviceError } = await sendChunk(ids.slice(i, i + SEND_CHUNK));
     results.forEach((r) => { totals[r.status] += 1; });
     onProgress?.({ done: Math.min(ids.length, i + SEND_CHUNK), totals: { ...totals } });
+    if (serviceError) return { ...totals, serviceError };
   }
   return totals;
 }

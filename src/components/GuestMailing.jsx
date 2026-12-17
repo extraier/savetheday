@@ -97,7 +97,7 @@ function MailingDialog({ kind, ownerUid, eventId, onClose }) {
     try {
       const totals = await sendInChunks(
         chosen.map((r) => r.guestDocId),
-        async (guestDocIds) => (await call('sendGuestEmails', { ownerUid, eventId, kind, guestDocIds })).results,
+        (guestDocIds) => call('sendGuestEmails', { ownerUid, eventId, kind, guestDocIds }),
         (p) => { last = p; setProgress(p); },
       );
       setDone(totals);
@@ -156,7 +156,12 @@ function MailingDialog({ kind, ownerUid, eventId, onClose }) {
       {done && (
         <div role="status" className="text-sm text-slate-700 space-y-1">
           <p className="text-base font-bold text-slate-800">已寄出 {done.sent} 封</p>
-          {done.failed > 0 && <p>{done.failed} 封寄唔到，請檢查電郵地址。下次一鍵寄出會再試。</p>}
+          {done.serviceError && (
+            <p role="alert" className="text-rose-700">
+              寄信服務暫時出咗問題，唔關嘉賓電郵地址事。已經停止寄出，未寄嘅嘉賓唔會漏，修復之後再撳一次就得。（錯誤編號：{done.serviceError}）
+            </p>
+          )}
+          {done.failed > 0 && !done.serviceError && <p>{done.failed} 封寄唔到，請檢查電郵地址。下次一鍵寄出會再試。</p>}
           {done.unknown > 0 && <p>{done.unknown} 封未能確定，唔會自動重寄。</p>}
           {done.skipped > 0 && <p>{done.skipped} 位已經寄過或者啱啱回覆咗，已略過。</p>}
         </div>
