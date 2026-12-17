@@ -231,6 +231,9 @@ export const submitProposal = onCall(
       );
     }
     const vendorData = vendorSnap.data() || {};
+    if (vendorData.planTier === 'free') {
+      throw new HttpsError('failed-precondition', '基本版未包括報價功能，請喺商戶版查看計劃。');
+    }
     const vendorName =
       (typeof vendorData.name === 'string' && vendorData.name.trim() && vendorData.name.trim()) ||
       (typeof vendorData.businessName === 'string' && vendorData.businessName.trim()) ||

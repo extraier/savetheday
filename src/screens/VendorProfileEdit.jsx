@@ -27,6 +27,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { httpsCallable } from 'firebase/functions';
+import { FREE_PORTFOLIO_LIMIT, portfolioLimit } from '../lib/vendorPlan';
 import { functions } from '../lib/firebase';
 import {
   formatVendorPriceDraft,
@@ -78,6 +79,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
     setServiceArea((prev) => prev || vendor.serviceArea || '香港');
   }, [vendor]);
 
+  const portfolioMax = portfolioLimit(vendor);
   const pricePreview = formatVendorPriceDraft({
     priceMinText: priceMin,
     priceMaxText: priceMax,
@@ -144,8 +146,8 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
         return;
       }
     }
-    if (portfolio.length > 24) {
-      setError('作品集最多 24 張圖片');
+    if (portfolio.length > portfolioMax) {
+      setError(`作品集最多 ${portfolioMax} 張圖片`);
       return;
     }
 
@@ -418,7 +420,13 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
               value={portfolio}
               onChange={setPortfolio}
               user={user}
+              max={portfolioMax}
             />
+            {vendor?.planTier === 'free' && (
+              <p className="mt-2 text-xs text-slate-500">
+                基本版會顯示頭 {FREE_PORTFOLIO_LIMIT} 項作品，其餘作品會保留。
+              </p>
+            )}
           </section>
 
           {/* ----- Pricing ----- */}

@@ -41,6 +41,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { portfolioLimitError } from './vendorPlan.pure';
 
 const db = getFirestore();
 
@@ -407,6 +408,19 @@ export const updateMyVendorProfile = onCall(
       throw new HttpsError('not-found', '商戶資料不存在 — 請先完成申請表 (vendor doc missing — apply first).');
     }
 
+    if ('portfolio' in allowed) {
+      if (!Array.isArray(allowed.portfolio)) {
+        throw new HttpsError('invalid-argument', 'portfolio 必須是 array of URLs.');
+      }
+      const saved = existing.get('portfolio');
+      const problem = portfolioLimitError(
+        existing.get('planTier'),
+        Array.isArray(saved) ? saved.length : 0,
+        allowed.portfolio.length,
+      );
+      if (problem) throw new HttpsError('resource-exhausted', problem);
+    }
+
     await vendorRef.update({
       ...allowed,
       updatedAt: FieldValue.serverTimestamp(),
@@ -459,9 +473,8 @@ export const uploadVendorPortfolio = onCall(
       throw new HttpsError('not-found', '商戶資料不存在 (vendor doc missing).');
     }
     const current = Array.isArray(snap.data()?.portfolio) ? (snap.data()!.portfolio as string[]) : [];
-    if (current.length >= 24) {
-      throw new HttpsError('resource-exhausted', '作品集已滿 (max 24 items).');
-    }
+    const problem = portfolioLimitError(snap.get('planTier'), current.length, current.length + 1);
+    if (problem) throw new HttpsError('resource-exhausted', problem);
 
     const next = [...current, data.url];
     await vendorRef.update({

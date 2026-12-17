@@ -1066,7 +1066,7 @@ function VendorGrid({
               {vendor.signupStatus === 'claimed' && (
                 <div className="absolute bottom-3 left-3 bg-emerald-600 text-white rounded-full px-2.5 py-1 text-[10px] font-black shadow-md flex items-center gap-1 backdrop-blur-sm">
                   <CheckCircle2 className="w-3 h-3" />
-                  已啟動
+                  {vendor.planTier === 'pro' || vendor.planTier === 'premium' ? '認證商戶' : '已啟動'}
                 </div>
               )}
               {compareMode && (

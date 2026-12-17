@@ -32,6 +32,8 @@ interface FirestoreTimestampLike {
   toMillis(): number;
 }
 
+import { FREE_PORTFOLIO_LIMIT } from './vendorPlan';
+
 // The Vendor shape returned by normalizeLiveVendor.
 // (Deliberately NOT importing the strict Vendor type from
 // config.ts — live vendors use string ids, static vendors
@@ -51,6 +53,8 @@ export interface MergedVendor {
   portfolio: string[];
   portfolioCount: number;
   featured?: boolean;
+  /** Set only while merchant plans are switched on. */
+  planTier?: string;
   serviceAreaCity?: string | null;
   serviceAreaDistrict?: string | null;
   popularity?: unknown;
@@ -85,14 +89,14 @@ export function normalizeLiveVendor(
     price: (raw.price as string) || '請查詢',
     tags: Array.isArray(raw.tags) ? raw.tags : [],
     description: (raw.description as string) || '',
-    portfolio: Array.isArray(raw.portfolio) ? raw.portfolio : [],
+    portfolio: shownPortfolio(raw),
     portfolioCount:
-      typeof raw.portfolioCount === 'number'
+      raw.planTier !== 'free' && typeof raw.portfolioCount === 'number'
         ? raw.portfolioCount
-        : Array.isArray(raw.portfolio)
-          ? raw.portfolio.length
-          : 0,
-    featured: !!raw.featured,
+        : shownPortfolio(raw).length,
+    // Premium merchants are 推薦 for as long as the plan lasts.
+    featured: !!raw.featured || raw.planTier === 'premium',
+    ...(typeof raw.planTier === 'string' ? { planTier: raw.planTier } : {}),
     // 2026-07-21 — city enrichment. The
     // scripts/enrich-vendor-cities.cjs script derives these
     // from name/description/address for any imported vendor
@@ -158,6 +162,12 @@ export function mergeVendors<T extends { id: unknown }>(
 }
 
 // --- internals ---
+
+// 基本版 keeps every item saved but shows the first five.
+function shownPortfolio(raw: Record<string, unknown>): string[] {
+  const all = Array.isArray(raw.portfolio) ? (raw.portfolio as string[]) : [];
+  return raw.planTier === 'free' ? all.slice(0, FREE_PORTFOLIO_LIMIT) : all;
+}
 
 // Firestore writes createdAt as either a Timestamp (has
 // .toMillis()), an ISO string, or a raw number (millis).

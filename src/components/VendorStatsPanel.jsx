@@ -1,7 +1,7 @@
 // VendorStatsPanel — vendor-facing 商戶數據: profile + portfolio views,
 // contact clicks, saves, inquiries, quotes and deals. Data comes from
 // the getMyVendorStats callable (counts only, cached 15 min server-side).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import {
   Eye,
   Image as ImageIcon,
@@ -38,6 +38,13 @@ function formatTime(ms) {
 }
 
 export function VendorStatsPanel({ loader = fetchMyVendorStats }) {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -47,11 +54,12 @@ export function VendorStatsPanel({ loader = fetchMyVendorStats }) {
       setLoading(true);
       setError('');
       try {
-        setStats(await loader({ refresh }));
+        const next = await loader({ refresh });
+        if (mounted.current) setStats(next);
       } catch (err) {
-        setError(err?.message || '暫時未能載入商戶數據');
+        if (mounted.current) setError(err?.message || '暫時未能載入商戶數據');
       } finally {
-        setLoading(false);
+        if (mounted.current) setLoading(false);
       }
     },
     [loader],

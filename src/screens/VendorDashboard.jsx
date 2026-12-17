@@ -67,6 +67,7 @@ import { formatBudgetString } from '../lib/format';
 import { ItemComments } from '../components/ItemComments';
 import { VendorPortfolioAnalytics } from '../components/VendorPortfolioAnalytics';
 import { VendorStatsPanel } from '../components/VendorStatsPanel';
+import { VendorPlanCard } from '../components/VendorPlanCard';
 import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
 
 // 2026-07-17 — task-status config. Five states. Stored on
@@ -701,7 +702,8 @@ export function VendorDashboard({
       {/* 2026-12-11 — 商戶數據: views, saves, inquiries, quotes, deals
           (getMyVendorStats). Hidden in admin preview, where the
           callable would read the admin's own uid. */}
-      {!isAdminPreview && <VendorStatsPanel />}
+      {!isAdminPreview && <VendorPlanCard vendor={vendor} />}
+      {!isAdminPreview && vendor?.planTier !== 'free' && <VendorStatsPanel />}
       {/* 2026-07-20 — Portfolio analytics collapsible. Vendor clicks
           the button to expand; renders VendorPortfolioAnalytics
           which queries /vendorImageViews (firestore rule allows

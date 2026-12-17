@@ -51,6 +51,8 @@ import {
 
 import { VendorModal } from '../components/modals/VendorModal';
 import { VendorInviteLinkModal } from '../components/modals/VendorInviteLinkModal';
+import { PLAN_LABELS } from '../lib/vendorPlan';
+import { VendorPlanModal, VendorPlanSwitch } from '../components/VendorPlanAdmin';
 import { ActivationHistoryModal } from '../components/modals/ActivationHistoryModal';
 import { BulkInviteModal } from '../components/modals/BulkInviteModal';
 import {
@@ -216,6 +218,8 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
   const [previewingVendor, setPreviewingVendor] = useState(null);
   const [pageTokens, setPageTokens] = useState([null]); // history stack for prev page
   const [inviteSlug, setInviteSlug] = useState(null); // 2026-07-20 — opens VendorInviteLinkModal when set
+  const [planVendor, setPlanVendor] = useState(null);
+  const [plansOpen, setPlansOpen] = useState(false);
   const [activationHistorySlug, setActivationHistorySlug] = useState(null); // 2026-07-20 — opens ActivationHistoryModal when set
   // 2026-07-20 — bulk invite. selection is a Set<vendorUid> of
   // currently-checked rows. bulkInviteOpen drives BulkInviteModal.
@@ -410,6 +414,11 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
           </button>
         )}
       </div>
+
+      <VendorPlanSwitch
+        onState={setPlansOpen}
+        onChanged={() => loadPage(pageTokens[pageTokens.length - 1])}
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <StatCard
@@ -909,6 +918,15 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
                           <History className="w-3.5 h-3.5" />
                           啟動紀錄
                         </button>
+                        {plansOpen && (isClaimed || v.ownerUid === v.vendorUid) && (
+                          <button
+                            onClick={() => setPlanVendor(v)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg border bg-white border-amber-300 text-amber-800 hover:bg-amber-50"
+                            title="查看計劃同記錄付款"
+                          >
+                            計劃{v.planTier ? `：${PLAN_LABELS[v.planTier] || v.planTier}` : ''}
+                          </button>
+                        )}
                         <button
                           onClick={() => setPreviewingVendor(v)}
                           className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg border bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
@@ -1017,6 +1035,18 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
           / apply_* events for this vendor so admins can audit
           "did the email go out?", "did the vendor click the link?",
           "what error did the wizard throw?" etc. */}
+      {planVendor && (
+        <VendorPlanModal
+          vendor={planVendor}
+          onClose={() => setPlanVendor(null)}
+          onSaved={(planTier) =>
+            setVendors((prev) =>
+              prev.map((row) => (row.vendorUid === planVendor.vendorUid ? { ...row, planTier } : row)),
+            )
+          }
+        />
+      )}
+
       {activationHistorySlug && (
         <ActivationHistoryModal
           slug={activationHistorySlug}
