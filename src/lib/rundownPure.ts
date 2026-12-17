@@ -317,7 +317,10 @@ export function resolveTypedName(
   helpers: HelperDoc[] = [],
   ownerNames?: OwnerNames,
 ): Assignee {
-  return findKnownPerson(name, helpers, ownerNames) || nameOnlyAssignee(name);
+  // 新郎 / 新娘 mean the couple themselves once their names are set.
+  const role = { 新郎: 'owner-boy', 新娘: 'owner-girl' }[nameKey(name)];
+  const owner = role && ownerAssignees(ownerNames).find((o) => o.id === role);
+  return owner || findKnownPerson(name, helpers, ownerNames) || nameOnlyAssignee(name);
 }
 
 export function samePerson(a: Assignee, b: Assignee): boolean {

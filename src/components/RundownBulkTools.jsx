@@ -242,8 +242,8 @@ export function RundownBulkTools({
 
           {result.errors.length > 0 && (
             <ul className="text-xs text-red-700 space-y-0.5">
-              {result.errors.slice(0, 5).map((e) => (
-                <li key={e.line}>
+              {result.errors.slice(0, 5).map((e, i) => (
+                <li key={i}>
                   第 {e.line} 行唔會加入：{e.reason}
                 </li>
               ))}

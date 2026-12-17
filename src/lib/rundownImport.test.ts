@@ -49,6 +49,51 @@ describe('parseRundownTable', () => {
     expect(errors).toHaveLength(1);
     expect(estimatedEnds).toBe(3);
   });
+  it('reads side-by-side tables apart, with sections, floating times and per-task assignees', () => {
+    const { drafts, errors, ignoredColumns } = parseRundownTable(
+      [
+        '早上,,,,,晚上,,,,,,',
+        '時間,流程,備註,負責人,,時間,流程,新人,兄弟,負責人,姊妹,負責人,備註,,流程項目',
+        '男家,,,,,下午 4:00,到場,安頓物資,放好物品,,放好物品,,,,化妝',
+        '上午 5:45,新郎更衣,,新郎,,,,,取西餅,,,,早啲到',
+        '女家,,,,,下午 8:00,呼籲入席,,請埋位,MC,請埋位,MC,',
+        '上午 5:00,新娘更衣,,新娘/MUA,,隨時,敬茶,敬茶,,,遞茶,,',
+        '上午 6:15,化妝,,MUA,,下午 11:00,,,找尾數,,,,',
+        '上午 7:00,出門,,,,,,,,,,,',
+        '上午 8:00,午膳,,,,,,,,,,,',
+      ].join('\n'),
+    );
+    expect(errors).toEqual([]);
+    expect(ignoredColumns).toEqual(['流程項目']);
+    expect(drafts.map((d) => [d.startTime, d.title, d.location])).toEqual([
+      ['05:45', '新郎更衣', '男家'],
+      ['05:00', '新娘更衣', '女家'],
+      ['06:15', '化妝', '女家'],
+      ['07:00', '出門', '女家'],
+      ['08:00', '午膳', ''],
+      ['16:00', '到場', ''],
+      ['20:00', '呼籲入席', ''],
+      ['20:00', '敬茶', ''],
+      ['23:00', '找尾數', ''],
+    ]);
+    // 05:00 runs to its own section's 06:15, not to 05:45 at the other home.
+    expect(drafts[1].durationMin).toBe(60);
+    expect(drafts[5]).toMatchObject({ notes: '早啲到' });
+    expect(drafts[5].assignedHelpers.map((h) => [h.name, h.task])).toEqual([
+      ['新人', '安頓物資'], ['兄弟', '放好物品\n取西餅'], ['姊妹', '放好物品'],
+    ]);
+    expect(drafts[6].assignedHelpers.map((h) => [h.name, h.task])).toEqual([['MC', '請埋位']]);
+    expect(drafts[7].notes).toBe('時間：隨時');
+  });
+  it('reads a blank-headed main column and keeps bullet lines as notes', () => {
+    const { drafts } = parseRundownTable(
+      '地點\t時間\t\t備註\n女家\t05:30 – 07:30\t化妝\t\n\t\t– 新娘及姊妹\t\n\t07:30\t兄弟到達\t',
+    );
+    expect(drafts.map((d) => [d.startTime, d.durationMin, d.title, d.notes])).toEqual([
+      ['05:30', 120, '化妝', '– 新娘及姊妹'],
+      ['07:30', 30, '兄弟到達', ''],
+    ]);
+  });
   it('spots rows already present', () => {
     expect(isDuplicateOf({ startTime: '18:00', title: '迎賓' }, [{ id: 'a', startTime: '18:00', title: '迎賓 ' }])).toBe(true);
   });
