@@ -124,7 +124,7 @@ export function EventDateEditor({ date, onSave, onToast }) {
   );
 }
 
-function DatePart({ label, value, maxLength, placeholder, width, onChange }) {
+export function DatePart({ label, value, maxLength, placeholder, width, onChange }) {
   return (
     <label className={`flex items-center gap-1 ${width}`}>
       <input

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { sanitizeGuestForHelper } from '../lib/helpers';
+import { rsvpInvitations } from '../lib/rsvp';
+import { RsvpChip, RsvpDetail, RsvpSummary } from '../components/RsvpSummary';
 import {
   Users,
   Search,
@@ -30,7 +32,10 @@ export function GuestList({
   onCheckIn,
   onOpenInvitationEditor,
   onEditGuest,
+  rsvpConfig = null,
+  onOpenRsvpSettings,
 }) {
+  const [rsvpFilter, setRsvpFilter] = useState('all');
   const [addMode, setAddMode] = useState('single'); // 'single' | 'family'
   const [expandedHouseholds, setExpandedHouseholds] = useState(new Set());
   // Rules hide /guestGifts from helpers without canViewGiftAmount.
@@ -50,7 +55,12 @@ export function GuestList({
       })
       .map((g) => g.id),
   );
-  const visibleGuests = safeGuests.filter((g) => !childIdsHidden.has(g.id));
+  const rsvpEntries = rsvpInvitations(safeGuests);
+  const rsvpById = new Map(rsvpEntries.map((entry) => [entry.guest.id, entry]));
+  const rsvpActive = rsvpConfig?.enabled === true || rsvpEntries.some((entry) => entry.status !== 'pending');
+  const rsvpFor = (guest) => (rsvpActive ? rsvpById.get(guest.id) : undefined);
+  const visibleGuests = safeGuests.filter((g) => !childIdsHidden.has(g.id)
+    && (!rsvpActive || rsvpFilter === 'all' || rsvpById.get(g.id)?.status === rsvpFilter));
 
   const toggleHousehold = (householdId) => {
     setExpandedHouseholds((prev) => {
@@ -86,6 +96,16 @@ export function GuestList({
         )}
       </div>
 
+      {guests.length > 0 && (
+        <RsvpSummary
+          guests={safeGuests}
+          config={rsvpConfig}
+          filter={rsvpFilter}
+          onFilterChange={setRsvpFilter}
+          onOpenSettings={userRole === 'owner' ? onOpenRsvpSettings : undefined}
+        />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
           <div className="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
@@ -110,6 +130,7 @@ export function GuestList({
                 <GuestCard
                   key={guest.id}
                   guest={guest}
+                  rsvp={rsvpFor(guest)}
                   allGuests={safeGuests}
                   userRole={userRole}
                   helperPerms={helperPerms}
@@ -123,6 +144,9 @@ export function GuestList({
               ))}
             {guests.length === 0 && (
               <div className="text-center py-10 text-slate-400">尚未加入任何嘉賓</div>
+            )}
+            {guests.length > 0 && visibleGuests.length === 0 && (
+              <div className="text-center py-10 text-slate-600">冇符合呢個回覆狀態嘅嘉賓</div>
             )}
           </div>
 
@@ -145,6 +169,7 @@ export function GuestList({
                     <GuestTableFragment
                       key={guest.id}
                       guest={guest}
+                      rsvp={rsvpFor(guest)}
                       allGuests={safeGuests}
                       userRole={userRole}
                       helperPerms={helperPerms}
@@ -160,6 +185,9 @@ export function GuestList({
             </table>
             {guests.length === 0 && (
               <div className="text-center py-10 text-slate-400">尚未加入任何嘉賓</div>
+            )}
+            {guests.length > 0 && visibleGuests.length === 0 && (
+              <div className="text-center py-10 text-slate-600">冇符合呢個回覆狀態嘅嘉賓</div>
             )}
           </div>
         </div>
@@ -373,7 +401,7 @@ export function GuestList({
   );
 }
 
-function GuestRow({ guest, userRole, helperPerms, onPreviewAsGuest, onShowQr, onCheckIn, onEditGuest }) {
+function GuestRow({ guest, rsvp, userRole, helperPerms, onPreviewAsGuest, onShowQr, onCheckIn, onEditGuest }) {
   // canViewGiftAmount gates the actual dollar amount, but helpers always see
   // whether the gift was given (the hasGifted flag). This matches the owner's
   // intent: helpers should know "did this guest pay?" without seeing how much.
@@ -389,6 +417,7 @@ function GuestRow({ guest, userRole, helperPerms, onPreviewAsGuest, onShowQr, on
           )}
         </div>
         <div className="text-[10px] text-slate-400 font-mono">ID: {guest.guestId}</div>
+        {rsvp && <RsvpDetail guest={guest} />}
       </td>
       <td className="p-4">
         <span className="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-md">
@@ -398,6 +427,7 @@ function GuestRow({ guest, userRole, helperPerms, onPreviewAsGuest, onShowQr, on
       <td className="p-4 font-bold text-slate-700">{guest.tableNumber}</td>
       <td className="p-4 text-center">
         <div className="flex flex-col items-center gap-1">
+          {rsvp && <RsvpChip entry={rsvp} />}
           {guest.hasAttended ? (
             <span className="text-green-600 font-bold text-[10px] bg-green-50 px-2 py-0.5 rounded border border-green-200">
               已報到
@@ -472,6 +502,7 @@ function GuestRow({ guest, userRole, helperPerms, onPreviewAsGuest, onShowQr, on
  */
 function GuestTableFragment({
   guest,
+  rsvp,
   allGuests,
   userRole,
   helperPerms,
@@ -492,6 +523,7 @@ function GuestTableFragment({
     return (
       <GuestRow
         guest={guest}
+        rsvp={rsvp}
         userRole={userRole}
         helperPerms={helperPerms}
         onPreviewAsGuest={onPreviewAsGuest}
@@ -523,6 +555,7 @@ function GuestTableFragment({
                 </span>
               </div>
               <div className="text-[10px] text-slate-400 font-mono">ID: {guest.guestId}</div>
+              {rsvp && <RsvpDetail guest={guest} />}
             </div>
           </div>
         </td>
@@ -533,7 +566,10 @@ function GuestTableFragment({
         </td>
         <td className="p-4 font-bold text-slate-700">{guest.tableNumber || '未分配'}</td>
         <td className="p-4 text-center">
-          <HouseholdStatus guest={guest} members={members} helperPerms={helperPerms} />
+          <div className="flex flex-col items-center gap-1">
+            {rsvp && <RsvpChip entry={rsvp} />}
+            <HouseholdStatus guest={guest} members={members} helperPerms={helperPerms} />
+          </div>
         </td>
         <td className="p-4 text-right">
           <div className="flex justify-end gap-2">
@@ -643,6 +679,7 @@ function HouseholdStatus({ guest, members, helperPerms }) {
  */
 function GuestCard({
   guest,
+  rsvp,
   allGuests,
   userRole,
   helperPerms,
@@ -712,7 +749,9 @@ function GuestCard({
               <span className="font-bold text-slate-700">{guest.tableNumber || '未分配'}</span>
               <span className="text-slate-300">·</span>
               <HouseholdStatus guest={guest} members={members} helperPerms={helperPerms} />
+              {rsvp && <RsvpChip entry={rsvp} />}
             </div>
+            {rsvp && <RsvpDetail guest={guest} />}
           </div>
         </div>
         {isExpanded && (
@@ -730,6 +769,7 @@ function GuestCard({
     <div className="p-4 hover:bg-slate-50/50">
       <SingleGuestInline
         guest={guest}
+        rsvp={rsvp}
         helperPerms={helperPerms}
         userRole={userRole}
         onPreviewAsGuest={onPreviewAsGuest}
@@ -747,6 +787,7 @@ function GuestCard({
  */
 function SingleGuestInline({
   guest,
+  rsvp,
   helperPerms,
   userRole,
   onPreviewAsGuest,
@@ -790,8 +831,10 @@ function SingleGuestInline({
                 🧧 ${guest.giftAmount}
               </span>
             )}
+            {rsvp && <RsvpChip entry={rsvp} />}
           </div>
         )}
+        {rsvp && <RsvpDetail guest={guest} />}
       </div>
       {/* Action buttons — visible without scrolling */}
       {userRole === 'owner' && (

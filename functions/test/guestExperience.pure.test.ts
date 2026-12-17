@@ -22,6 +22,9 @@ import {
   validateLinkShape,
   sanitizeRsvpRequest,
   mealChoiceIsAllowed,
+  readInvitedCount,
+  readRsvpDeadline,
+  sanitizeRsvpSettings,
   sanitizeGuestMessage,
   buildBootstrapGuest,
   safeHttpsUrl,
@@ -415,7 +418,7 @@ describe('validateLinkShape', () => {
 // ---------------------------------------------------------------------------
 
 describe('sanitizeRsvpRequest', () => {
-  const cfg = { allowPartySize: true, maxPartySize: 5, allowNote: true };
+  const cfg = { allowPartySize: true, maxPartySize: 5, allowNote: true, invitedCount: 10 };
 
   it('accepts a valid attending submission', () => {
     const r = sanitizeRsvpRequest(
@@ -472,7 +475,7 @@ describe('sanitizeRsvpRequest', () => {
   it('forces partySize=1 when config disallows partySize', () => {
     const r = sanitizeRsvpRequest(
       { status: 'attending', partySize: 99 },
-      { allowPartySize: false, maxPartySize: 1, allowNote: false },
+      { allowPartySize: false, maxPartySize: 1, allowNote: false, invitedCount: 10 },
     );
     expect(r!.partySize).toBe(1);
   });
@@ -480,7 +483,7 @@ describe('sanitizeRsvpRequest', () => {
   it('drops note when config disallows it', () => {
     const r = sanitizeRsvpRequest(
       { status: 'attending', note: 'secret' },
-      { allowPartySize: false, maxPartySize: 1, allowNote: false },
+      { allowPartySize: false, maxPartySize: 1, allowNote: false, invitedCount: 10 },
     );
     expect(r!.note).toBeNull();
   });
@@ -492,6 +495,73 @@ describe('sanitizeRsvpRequest', () => {
       cfg,
     );
     expect(r!.note!.length).toBe(280);
+  });
+});
+
+describe('party size follows the guest invitation', () => {
+  const cfg = { allowPartySize: true, maxPartySize: 10, allowNote: true };
+  it('clamps to the invited count when it is below the event maximum', () => {
+    const r = sanitizeRsvpRequest({ status: 'attending', partySize: 9 }, { ...cfg, invitedCount: 2 });
+    expect(r!.partySize).toBe(2);
+  });
+  it('reads a missing or odd head count as one person', () => {
+    expect(readInvitedCount(undefined)).toBe(1);
+    expect(readInvitedCount('4')).toBe(1);
+    expect(readInvitedCount(0)).toBe(1);
+    expect(readInvitedCount(4)).toBe(4);
+  });
+});
+
+describe('readRsvpDeadline', () => {
+  it('reads every stored shape', () => {
+    expect(readRsvpDeadline(ts(5000))).toEqual({ state: 'set', ms: 5000 });
+    expect(readRsvpDeadline(5000)).toEqual({ state: 'set', ms: 5000 });
+    expect(readRsvpDeadline(new Date(5000))).toEqual({ state: 'set', ms: 5000 });
+    expect(readRsvpDeadline({ seconds: 5 })).toEqual({ state: 'set', ms: 5000 });
+    expect(readRsvpDeadline('2027-01-31T10:00:00Z')).toEqual({
+      state: 'set',
+      ms: Date.parse('2027-01-31T10:00:00Z'),
+    });
+  });
+  it('reads a bare day as the end of that day in Hong Kong', () => {
+    expect(readRsvpDeadline('2027-01-31')).toEqual({
+      state: 'set',
+      ms: Date.parse('2027-01-31T15:59:59.999Z'),
+    });
+  });
+  it('tells no deadline apart from one it cannot read', () => {
+    expect(readRsvpDeadline(null)).toEqual({ state: 'none' });
+    expect(readRsvpDeadline(undefined)).toEqual({ state: 'none' });
+    expect(readRsvpDeadline('soon')).toEqual({ state: 'invalid' });
+    expect(readRsvpDeadline({})).toEqual({ state: 'invalid' });
+  });
+  it('survives publishing, and an unreadable one closes RSVP', () => {
+    expect(projectDraft(makeDraft({ rsvp: { enabled: true, deadlineAt: 5000 } }))!.rsvp)
+      .toMatchObject({ enabled: true, deadlineAt: 5000 });
+    expect(projectDraft(makeDraft({ rsvp: { enabled: true, deadlineAt: 'soon' } }))!.rsvp)
+      .toMatchObject({ enabled: false, deadlineAt: null });
+  });
+});
+
+describe('sanitizeRsvpSettings', () => {
+  it('turns the chosen day into the end of that day in Hong Kong', () => {
+    const r = sanitizeRsvpSettings({
+      enabled: true,
+      deadlineDate: '2027-01-31',
+      mealOptions: [' 中餐 ', '素食', '素食', ''],
+      allowNote: true,
+    });
+    expect(r).toEqual({
+      enabled: true,
+      deadlineMs: Date.parse('2027-01-31T15:59:59.999Z'),
+      mealOptions: ['中餐', '素食'],
+      allowNote: true,
+    });
+  });
+  it('allows no deadline but refuses a day that does not exist', () => {
+    expect(sanitizeRsvpSettings({ enabled: true, deadlineDate: '' })!.deadlineMs).toBeNull();
+    expect(sanitizeRsvpSettings({ enabled: true, deadlineDate: '2027-02-31' })).toBeNull();
+    expect(sanitizeRsvpSettings({ enabled: true, deadlineDate: 123 })).toBeNull();
   });
 });
 

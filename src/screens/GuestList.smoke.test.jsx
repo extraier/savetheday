@@ -9,7 +9,7 @@
 // responsive breakpoints so both layouts appear in the DOM
 // during tests, so the assertions must use getAllByText.
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { GuestList } from './GuestList';
 
 const baseProps = {
@@ -84,5 +84,29 @@ describe('GuestList smoke — App.jsx line 860 render', () => {
     const tableRows = a.querySelectorAll('tbody tr').length;
     const cards = a.querySelectorAll('[aria-label*="展開"], [aria-label*="收埋"]').length;
     expect(tableRows + cards).toBeGreaterThan(0);
+  });
+});
+
+describe('GuestList RSVP', () => {
+  const guests = [
+    { id: 'r1', guestId: 'R1', name: '甲示範', group: '同事', headCount: 2, rsvpStatus: 'attending', rsvpPartySize: 2, rsvpMealChoice: '素食' },
+    { id: 'r2', guestId: 'R2', name: '乙示範', group: '同事', headCount: 1 },
+  ];
+  it('shows counts and filters to guests who have not replied', () => {
+    const { container } = render(<GuestList {...baseProps} guests={guests} rsvpConfig={{ enabled: true }} />);
+    const view = within(container);
+    expect(view.getByText(/出席人數 2 位/)).toBeTruthy();
+    expect(view.getAllByText('出席 2 位').length).toBeGreaterThan(0);
+    expect(view.getAllByText('素食').length).toBeGreaterThan(0);
+    fireEvent.click(view.getByRole('button', { name: '未回覆 1' }));
+    expect(view.queryByText('甲示範')).toBeNull();
+    expect(view.getAllByText('乙示範').length).toBeGreaterThan(0);
+  });
+  it('offers to open RSVP, and shows no reply chips, while it is off', () => {
+    const { container } = render(
+      <GuestList {...baseProps} guests={[guests[1]]} onOpenRsvpSettings={() => {}} />,
+    );
+    expect(within(container).getByRole('button', { name: '開放 RSVP' })).toBeTruthy();
+    expect(within(container).queryByText('未回覆')).toBeNull();
   });
 });

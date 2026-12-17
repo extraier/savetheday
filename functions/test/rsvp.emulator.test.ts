@@ -1,0 +1,139 @@
+/**
+ * The RSVP callables against the Firestore emulator. Skipped unless the
+ * emulator is running; never touches the live project.
+ *
+ *   firebase emulators:exec --only firestore --project demo-savetheday-rsvp \
+ *     "cd functions && npx vitest run --no-coverage test/rsvp.emulator.test.ts"
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
+
+const RUN = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+const PROJECT = 'demo-savetheday-rsvp';
+const ownerUid = 'owner';
+const eventId = 'demo-wedding';
+const base = `artifacts/savetheday-production/users/${ownerUid}`;
+
+type Call = { run: (req: unknown) => Promise<Record<string, unknown>> };
+
+describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
+  let db: Firestore;
+  let fns: Record<'respondToRsvp' | 'saveRsvpSettings' | 'getGuestPortalBootstrap', Call>;
+
+  const call = (name: keyof typeof fns, uid: string, data: Record<string, unknown> = {}) =>
+    fns[name].run({ auth: { uid }, data: { ownerUid, eventId, ...data } });
+  const guest = async (id: string) =>
+    (await db.doc(`${base}/events/${eventId}/guests/${id}`).get()).data();
+  const publicRef = () => db.doc(`${base}/events/${eventId}/guestExperience/public`);
+
+  beforeAll(async () => {
+    const host = process.env.FIRESTORE_EMULATOR_HOST || '';
+    if (!host.includes('127.0.0.1') && !host.includes('localhost')) {
+      throw new Error(`Refusing to run against ${host}`);
+    }
+    process.env.GCLOUD_PROJECT = PROJECT;
+    if (getApps().length === 0) initializeApp({ projectId: PROJECT });
+    db = getFirestore();
+    fns = (await import('../src/guestExperience')) as unknown as typeof fns;
+  });
+
+  beforeEach(async () => {
+    await db.recursiveDelete(db.doc(base));
+    await db.doc(`${base}/events/${eventId}`).set({ name: '示範婚禮', coOwners: ['partner'] });
+    for (const [id, headCount] of [['a', 2], ['b', 1]] as const) {
+      await db.doc(`${base}/events/${eventId}/guests/${id}`).set({
+        guestId: `code-${id}`, eventId, name: `示範嘉賓${id}`, headCount, tableNumber: '1',
+      });
+      await db.doc(`${base}/guestLinks/phone-${id}`).set({
+        ownerUid, eventId, guestId: `code-${id}`, guestDocId: id,
+        redeemedByUid: `phone-${id}`, expiresAt: Date.now() + 3_600_000,
+      });
+    }
+  });
+
+  afterAll(async () => {
+    if (db) await db.terminate();
+  });
+
+  const open = (extra = {}) =>
+    call('saveRsvpSettings', ownerUid, {
+      enabled: true, deadlineDate: '2099-12-31', mealOptions: ['中餐', '素食'], allowNote: true, ...extra,
+    });
+
+  it('saves a reply for two and shows it on the next visit', async () => {
+    await open();
+    const result = await call('respondToRsvp', 'phone-a', {
+      status: 'attending', partySize: 2, mealChoice: '素食', note: '一位小朋友',
+    });
+    expect(result).toEqual({ ok: true, status: 'attending', partySize: 2 });
+    const { guest: seen } = await call('getGuestPortalBootstrap', 'phone-a');
+    expect(seen).toMatchObject({
+      invitedCount: 2, rsvpStatus: 'attending', rsvpPartySize: 2, rsvpMealChoice: '素食', rsvpNote: '一位小朋友',
+    });
+    // The rest of the row is untouched.
+    expect(await guest('a')).toMatchObject({ name: '示範嘉賓a', headCount: 2, tableNumber: '1' });
+  });
+
+  it('lets the guest change the reply, and caps it at the invited count', async () => {
+    await open();
+    await call('respondToRsvp', 'phone-a', { status: 'attending', partySize: 8 });
+    expect((await guest('a'))!.rsvpPartySize).toBe(2);
+    await call('respondToRsvp', 'phone-a', { status: 'declined', partySize: 2 });
+    expect(await guest('a')).toMatchObject({ rsvpStatus: 'declined', rsvpPartySize: 0 });
+  });
+
+  it('never writes to another guest, whatever the request names', async () => {
+    await open();
+    await call('respondToRsvp', 'phone-b', {
+      status: 'attending', partySize: 1, guestId: 'code-a', guestDocId: 'a',
+    });
+    expect((await guest('a'))!.rsvpStatus).toBeUndefined();
+    expect((await guest('b'))!.rsvpStatus).toBe('attending');
+  });
+
+  it('refuses a caller without a guest link, including the owner in preview', async () => {
+    await open();
+    await expect(call('respondToRsvp', ownerUid, { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call('respondToRsvp', 'stranger', { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it.each([
+    ['timestamp', () => Timestamp.fromMillis(Date.now() - 1000)],
+    ['number', () => Date.now() - 1000],
+    ['plain seconds', () => ({ seconds: Math.floor(Date.now() / 1000) - 10 })],
+  ])('refuses a late reply when the deadline is stored as a %s', async (_name, deadline) => {
+    await publicRef().set({ rsvp: { enabled: true, deadlineAt: deadline() } });
+    await expect(call('respondToRsvp', 'phone-a', { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'deadline-exceeded' });
+    expect((await guest('a'))!.rsvpStatus).toBeUndefined();
+  });
+
+  it('refuses replies while RSVP is off or was never set up', async () => {
+    await expect(call('respondToRsvp', 'phone-a', { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'failed-precondition' });
+    await open({ enabled: false });
+    await expect(call('respondToRsvp', 'phone-a', { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  it('does not bring a deleted guest back', async () => {
+    await open();
+    await db.doc(`${base}/events/${eventId}/guests/a`).delete();
+    await expect(call('respondToRsvp', 'phone-a', { status: 'attending' }))
+      .rejects.toMatchObject({ code: 'not-found' });
+    expect(await guest('a')).toBeUndefined();
+  });
+
+  it('lets a partner change settings without touching published details, and nobody else', async () => {
+    await publicRef().set({ hero: { coupleNames: '甲 & 乙' } });
+    await call('saveRsvpSettings', 'partner', { enabled: true, deadlineDate: '2099-12-31' });
+    expect((await publicRef().get()).data()).toMatchObject({
+      hero: { coupleNames: '甲 & 乙' }, rsvp: { enabled: true, maxPartySize: 10 },
+    });
+    await expect(call('saveRsvpSettings', 'phone-a', { enabled: false }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+  });
+});

@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Loader2,
 } from 'lucide-react';
+import { RsvpCard } from '../components/guest/RsvpCard';
 
 // 2026-08-22 — Guest portal additive cards. Three small wins that
 // don't need the full Guest Hub foundation (guestExperience/public
@@ -86,6 +87,11 @@ export function PersonalGuestPortal({
   eventVenue = null,
   eventAddress = null,
   onSaveGuestMessage = null,
+  // The couple's RSVP settings, and the reply handler. Owner preview
+  // passes rsvpPreview and no handler, so nothing can be sent.
+  rsvpConfig = null,
+  onSubmitRsvp = null,
+  rsvpPreview = false,
   // Set when verifyShareToken or the guest bootstrap failed.
   // Without this the portal only knows `guest` is null and spins
   // on "正在載入您的專屬電子喜帖..." forever.
@@ -212,6 +218,16 @@ export function PersonalGuestPortal({
               <p className="text-xs text-indigo-500 font-bold mb-1">您的專屬座位</p>
               <p className="text-3xl font-black text-indigo-700">{guest.tableNumber}</p>
             </div>
+          </div>
+
+          <div className="mb-4 empty:hidden">
+            <RsvpCard
+              key={guest.guestId}
+              guest={guest}
+              config={rsvpConfig}
+              onSubmit={onSubmitRsvp}
+              preview={rsvpPreview}
+            />
           </div>
 
           {/* 2026-08-22 — Additive guest-facing cards. Each one hides
