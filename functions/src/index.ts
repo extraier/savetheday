@@ -963,6 +963,7 @@ const ADMIN_MUTATION_LOCK = `artifacts/${appId}/adminBootstrap/mutation`;
 
 // Restore 2026-07-02: re-export sendInvitations (defined in invitations.ts)
 export * from './invitations';
+export { createGuestShareLink, previewGuestEmails, sendGuestEmails } from './guestMailing';
 
 // 2026-08-23 — Manus P2a: server-authoritative guestExperience
 // callables. See ./guestExperience.ts for the four callables

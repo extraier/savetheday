@@ -80,6 +80,8 @@ export interface SendViaSendgridResult {
   ok: boolean;
   sent: boolean;
   error?: string;
+  /** No answer came back, so the email may or may not have gone out. */
+  uncertain?: boolean;
 }
 
 /**
@@ -190,6 +192,13 @@ export async function sendViaSendgrid(input: SendViaSendgridInput): Promise<Send
       error: `SendGrid HTTP ${response.statusCode}: ${response.body ?? ''}`,
     };
   } catch (err) {
-    return { ok: false, sent: false, error: formatSendgridError(err) };
+    const e = err as { response?: unknown; code?: unknown };
+    const neverLeft = ['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN'].includes(String(e?.code));
+    return {
+      ok: false,
+      sent: false,
+      error: formatSendgridError(err),
+      uncertain: !e?.response && !neverLeft,
+    };
   }
 }

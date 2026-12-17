@@ -3561,6 +3561,15 @@ export default function App() {
     }
   };
 
+  // Marks the row so the couple can see who they have done. Opening the
+  // chat is all we know; WhatsApp does not report what was sent.
+  const handleWhatsappOpened = (guestRow) => {
+    updateDoc(
+      doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'guests', guestRow.id),
+      { whatsappOpenedAt: serverTimestamp() },
+    ).catch((err) => console.warn('[whatsapp] could not record:', err));
+  };
+
   const handleUndoImport = async (ids) => {
     if (!user || !currentEvent) return false;
     const batch = writeBatch(db);
@@ -5413,6 +5422,12 @@ export default function App() {
                       onOpenRsvpSettings={() => setEventSettingsTarget(currentEvent)}
                       onImportGuests={handleImportGuests}
                       onUndoImport={handleUndoImport}
+                      mailing={{
+                        ownerUid: dataOwnerUid,
+                        eventId: currentEvent.id,
+                        eventName: currentEvent.name,
+                        onWhatsappOpened: handleWhatsappOpened,
+                      }}
                     />
                   ) : (
                     // 2026-09-26 — V2 #3.5 / P13.5 follow-up.
