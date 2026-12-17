@@ -17,24 +17,41 @@
 import React from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../lib/firebaseAuth';
+import { reloadForNewBuild, shouldReloadForNewBuild } from '../lib/staleBuild';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { error: null, info: null };
+    this.state = { error: null, info: null, reloading: false };
   }
 
   static getDerivedStateFromError(error) {
-    return { error, info: null };
+    return { error, info: null, reloading: shouldReloadForNewBuild(error) };
   }
 
   componentDidCatch(error, info) {
     // eslint-disable-next-line no-console
     console.error('[ErrorBoundary] caught:', error, info);
-    this.setState({ error, info });
+    if (this.state.reloading) {
+      try {
+        reloadForNewBuild();
+        return;
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn('[ErrorBoundary] automatic reload failed:', err);
+      }
+    }
+    this.setState({ error, info, reloading: false });
   }
 
   render() {
+    if (this.state.reloading) {
+      return (
+        <p role="status" style={{ padding: '48px 24px', textAlign: 'center', color: '#475569' }}>
+          網站啱啱更新咗，重新載入緊…
+        </p>
+      );
+    }
     if (this.state.error) {
       // Render a visible diagnostic so production users can
       // give us a screenshot. We deliberately avoid throwing
