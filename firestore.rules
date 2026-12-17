@@ -889,6 +889,19 @@ match /{path=**}/events/{eventId} {
           // owner/coOwner only so helpers/vendors can't reshuffle
           // the timeline. Comments live in the /comments subcollection
           // (see below).
+          // Category names for 大日流程: { labels: { id: label } }.
+          // The couple can't share these through the event doc, which
+          // only the owner may edit.
+          match /rundownMeta/{metaId} {
+            allow read: if isOwnerOrAnyCoOwner(ownerUid);
+            allow create, update: if isOwnerOrAnyCoOwner(ownerUid)
+              && metaId == 'categories'
+              && request.resource.data.keys().hasOnly(['labels', 'updatedAt'])
+              && request.resource.data.labels is map
+              && request.resource.data.labels.size() <= 40;
+            allow delete: if false;
+          }
+
           match /rundown/{entryId} {
             // 2026-08-10 — REORDERED. Vendor branch moved BEFORE
             // isOwnerOrAnyCoOwner. isOwnerOrAnyCoOwner internally

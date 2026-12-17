@@ -75,12 +75,12 @@ describe('findWarnings', () => {
 });
 
 describe('people', () => {
-  const brenda = { id: 'h1', displayName: 'Brenda', email: 'b@example.com', status: 'invited' };
+  const carmen = { id: 'h1', displayName: 'Carmen', email: 'b@example.com', status: 'invited' };
   const owners = { boyName: '志明', girlName: '春嬌' };
   it('offers default roles and every name used before, once', () => {
     const names = collectNameOnlyPeople(
       [{ assignedHelpers: [who('表姊 KC'), who('mc')] }, { assignedHelpers: [who('表姊  KC', '', 'y')] }],
-      [brenda],
+      [carmen],
       owners,
     ).map((p) => p.name);
     expect(names.filter((n) => n === '表姊 KC')).toHaveLength(1);
@@ -92,25 +92,25 @@ describe('people', () => {
     expect(names).toEqual(expect.arrayContaining(['新郎', '新娘']));
   });
   it('a typed name picks the existing person', () => {
-    expect(resolveTypedName(' brenda ', [brenda], owners).id).toBe('h1');
-    expect(resolveTypedName('春嬌', [brenda], owners).id).toBe('owner-girl');
-    expect(resolveTypedName('MC', [brenda], owners).uid).toBe('');
+    expect(resolveTypedName(' carmen ', [carmen], owners).id).toBe('h1');
+    expect(resolveTypedName('春嬌', [carmen], owners).id).toBe('owner-girl');
+    expect(resolveTypedName('MC', [carmen], owners).uid).toBe('');
   });
   it('never guesses between two helpers with the same name', () => {
-    const two = [brenda, { ...brenda, id: 'h2', email: 'b2@example.com' }];
-    expect(resolveTypedName('Brenda', two).id).toBe('name-brenda');
+    const two = [carmen, { ...carmen, id: 'h2', email: 'b2@example.com' }];
+    expect(resolveTypedName('Carmen', two).id).toBe('name-carmen');
   });
   it('merges free-typed copies, keeps tasks, and then stops offering', () => {
     const entries = [
-      { id: 'a', assignedHelpers: [{ ...who('Brenda'), task: '斟茶' }, who('MC')] },
+      { id: 'a', assignedHelpers: [{ ...who('Carmen'), task: '斟茶' }, who('MC')] },
       { id: 'b', assignedHelpers: [who('MC')] },
     ];
-    const [offer, ...rest] = findMergeOffers(entries, [brenda], owners);
+    const [offer, ...rest] = findMergeOffers(entries, [carmen], owners);
     expect(rest).toEqual([]);
     expect(offer.updates).toEqual([
-      { id: 'a', assignedHelpers: [{ id: 'h1', name: 'Brenda', uid: '', task: '斟茶' }, who('MC')] },
+      { id: 'a', assignedHelpers: [{ id: 'h1', name: 'Carmen', uid: '', task: '斟茶' }, who('MC')] },
     ]);
-    expect(findMergeOffers([{ ...entries[0], ...offer.updates[0] }], [brenda], owners)).toEqual([]);
+    expect(findMergeOffers([{ ...entries[0], ...offer.updates[0] }], [carmen], owners)).toEqual([]);
   });
   it('finds a known role in a title prefix only', () => {
     const known = new Set(['兄弟', '姊妹']);

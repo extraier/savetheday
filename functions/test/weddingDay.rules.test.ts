@@ -369,6 +369,25 @@ describe.skipIf(skipEmulator)('wedding day rules 20 — open partner questions',
     }));
   });
 
+  it('WD-21 the couple share rundown category names; nobody else does', async () => {
+    const path = `${base}/rundownMeta/categories`;
+    const good = { labels: { cabc: '酒店 check-in', prep: '化妝' }, updatedAt: 1 };
+    await assertSucceeds(setDoc(doc(env.authenticatedContext(owner).firestore(), path), good));
+    const partnerDb = env.authenticatedContext(partner).firestore();
+    await assertSucceeds(getDoc(doc(partnerDb, path)));
+    await assertSucceeds(
+      setDoc(doc(partnerDb, path), { labels: { cabc: '入住酒店' }, updatedAt: 2 }, { merge: true }),
+    );
+    await assertFails(setDoc(doc(partnerDb, path), { ...good, extra: true }));
+    await assertFails(setDoc(doc(partnerDb, path), { labels: 'x', updatedAt: 1 }));
+    await assertFails(setDoc(doc(partnerDb, `${base}/rundownMeta/other`), good));
+    for (const uid of [helperUid, guestUid, 'wd-rule-stranger']) {
+      const db = env.authenticatedContext(uid).firestore();
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), good));
+    }
+  });
+
   it('WD-20c a helper cannot create a second helper doc, and one uid is one doc', async () => {
     const helper = env.authenticatedContext(helperUid).firestore();
     await assertFails(setDoc(doc(helper, `artifacts/${APP}/users/${owner}/helpers/someone-else`), {
