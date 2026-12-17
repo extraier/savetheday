@@ -18,6 +18,9 @@ import {
   reminderDue,
   resolvePlan,
   trialEnd,
+  trialEnquiries,
+  trialStart,
+  TRIAL_ENQUIRIES,
   type Payment,
   type PlanView,
 } from './vendorPlan.pure';
@@ -43,6 +46,27 @@ async function launchedAt(): Promise<number | null> {
   return snap.get('open') === true ? millis(snap.get('launchedAt')) : null;
 }
 
+/** When couples first wrote to this merchant, from the trial start on. */
+async function enquiryTimes(uid: string, start: number): Promise<number[]> {
+  const threads = await getFirestore()
+    .collection(`artifacts/${APP_ID}/vendorInquiries`)
+    .where('vendorUid', '==', uid)
+    .select('createdAt', 'coupleUid')
+    .get();
+  const recent = threads.docs
+    .map((d) => ({ d, at: millis(d.get('createdAt')) ?? 0 }))
+    .filter(({ d, at }) => at >= start && d.get('coupleUid') !== uid)
+    .sort((a, b) => a.at - b.at);
+  const times: number[] = [];
+  for (const { d, at } of recent) {
+    // A chat the merchant opened counts only once the couple has written.
+    const wrote = await d.ref.collection('messages').where('senderRole', '==', 'couple').limit(1).get();
+    if (!wrote.empty) times.push(at);
+    if (times.length >= TRIAL_ENQUIRIES) break;
+  }
+  return times;
+}
+
 /** Recompute one merchant, optionally changing the payments first. */
 async function refreshPlan(
   uid: string,
@@ -53,19 +77,28 @@ async function refreshPlan(
   const db = getFirestore();
   const vendorRef = db.collection('vendors').doc(uid);
   const planRef = db.collection('vendorPlans').doc(uid);
+  const [vendorNow, planNow] = await Promise.all([vendorRef.get(), planRef.get()]);
+  const owned = vendorNow.exists ? ownedSince(vendorNow) : null;
+  if (owned === null) return null;
+  const start = trialStart(owned, launch);
+  const enough = ((planNow.get('trialEnquiries') as number[] | undefined) || []).length >= TRIAL_ENQUIRIES;
+  const found = enough ? [] : await enquiryTimes(uid, start);
   return db.runTransaction(async (tx) => {
     const [vendor, plan] = await Promise.all([tx.get(vendorRef), tx.get(planRef)]);
     const since = vendor.exists ? ownedSince(vendor) : null;
     if (since === null) return null;
     const before = (plan.get('payments') as Payment[] | undefined) || [];
     const payments = change ? change(before) : before;
-    const view = resolvePlan(payments, trialEnd(since, launch), now);
+    const enquiries = trialEnquiries((plan.get('trialEnquiries') as number[] | undefined) || [], found, start);
+    const view = resolvePlan(payments, trialEnd(start, enquiries), now);
     const remind = canRemind && reminderDue(view, plan.get('remindedFor'), now);
     tx.set(
       planRef,
       {
         ...view,
         payments,
+        trialStartedAt: start,
+        trialEnquiries: enquiries,
         ...(remind ? { remindedFor: view.coveredUntil } : {}),
         updatedAt: FieldValue.serverTimestamp(),
       },
@@ -96,7 +129,7 @@ async function remindByEmail(
     subject: `你嘅${what}將於 ${day} 完結`,
     html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1e293b;">
   <h2 style="margin:0 0 12px;">你嘅${what}將於 ${day} 完結</h2>
-  <p style="line-height:1.6;">之後會自動轉為永久免費嘅基本版，唔會自動收費。你嘅檔案同作品集會完整保留，基本版會顯示頭 5 項作品。</p>
+  <p style="line-height:1.6;">之後會自動轉為永久免費嘅基本版，唔會自動收費。你嘅檔案同作品集會完整保留。基本版會顯示頭 5 項作品，每月可報價 3 次。</p>
   <p style="line-height:1.6;">想繼續使用現有功能，可以登入商戶版查看計劃。</p>
   <p style="margin:24px 0;"><a href="https://savetheday.io" style="display:inline-block;padding:12px 24px;background:#e11d48;color:#fff;text-decoration:none;border-radius:10px;font-weight:700;">登入商戶版</a></p>
   <p style="font-size:12px;color:#64748b;">Save The Day · savetheday.io</p>

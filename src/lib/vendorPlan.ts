@@ -5,6 +5,9 @@
  */
 export const FREE_PORTFOLIO_LIMIT = 5;
 export const PORTFOLIO_MAX = 100;
+export const FREE_QUOTES_PER_MONTH = 3;
+export const TRIAL_DAYS = 90;
+export const TRIAL_ENQUIRIES = 3;
 
 export const PLAN_LABELS: Record<string, string> = {
   free: '基本版',
@@ -19,7 +22,7 @@ export const PLAN_PRICES = {
 } as const;
 
 export const PLAN_FEATURES = {
-  pro: ['作品集最多 100 項', '認證商戶標記', '可報價回覆新人查詢', 'AI 智能配對曝光', '基本成效數據'],
+  pro: ['作品集最多 100 項', '認證商戶標記', '無限次報價', 'AI 智能配對曝光', '基本成效數據'],
   premium: ['包含 Pro 全部功能', '商戶指南「推薦」優先排序'],
 } as const;
 
@@ -44,4 +47,10 @@ export function lastDay(until: number): string {
 
 export function daysLeft(until: number, now = Date.now()): number {
   return Math.max(0, Math.ceil((until - now) / (24 * 60 * 60 * 1000)));
+}
+
+/** 基本版 quotes already sent this month, in Hong Kong time. */
+export function quotesUsed(plan: { quotes?: { month?: string; count?: number } } | null, now = Date.now()): number {
+  const month = new Date(now + 8 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  return plan?.quotes?.month === month ? plan.quotes.count || 0 : 0;
 }

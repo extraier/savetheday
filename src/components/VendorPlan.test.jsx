@@ -55,6 +55,27 @@ describe('merchant plan card', () => {
     expect(await screen.findByText('1234567')).toBeTruthy();
   });
 
+  it('explains an open trial, and the free quotes left', () => {
+    h.docs['vendorPlans/v1'] = {
+      tier: 'pro', status: 'trial', until: null, coveredUntil: null, trialEnquiries: [1], payments: [{ tier: 'pro' }],
+    };
+    const { container, unmount } = render(<VendorPlanCard vendor={vendor} />);
+    expect(container.textContent).toContain('而家收到 1 個');
+    expect(container.textContent).toContain('已付款嘅 Pro 會喺試用完結後先開始計');
+    expect(container.textContent).not.toMatch(/NaN|1970/);
+    unmount();
+    const month = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 7);
+    h.docs['vendorPlans/v1'] = { tier: 'free', status: 'free', until: null, coveredUntil: null, quotes: { month, count: 2 } };
+    render(<VendorPlanCard vendor={{ ...vendor, planTier: 'free' }} />);
+    expect(screen.getByText(/今個月已用 2 次/)).toBeTruthy();
+  });
+
+  it('shows the enquiry count to admins while the end date is open', () => {
+    h.docs['vendorPlans/v1'] = { tier: 'pro', status: 'trial', until: null, coveredUntil: null, trialEnquiries: [1, 2] };
+    render(<VendorPlanModal vendor={vendor} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByText(/未定完結日，收到 2\/3 個查詢/)).toBeTruthy();
+  });
+
   it('shows no price or payment route in the Android app', () => {
     h.android = true;
     trial();

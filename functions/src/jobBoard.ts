@@ -16,6 +16,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { buildJobRecords, isDuplicateProposal, proposalDocId } from './jobBoardPure';
+import { FREE_QUOTES_PER_MONTH, nextFreeQuote } from './vendorPlan.pure';
 
 const db = getFirestore();
 
@@ -231,9 +232,6 @@ export const submitProposal = onCall(
       );
     }
     const vendorData = vendorSnap.data() || {};
-    if (vendorData.planTier === 'free') {
-      throw new HttpsError('failed-precondition', '基本版未包括報價功能，請喺商戶版查看計劃。');
-    }
     const vendorName =
       (typeof vendorData.name === 'string' && vendorData.name.trim() && vendorData.name.trim()) ||
       (typeof vendorData.businessName === 'string' && vendorData.businessName.trim()) ||
@@ -252,6 +250,7 @@ export const submitProposal = onCall(
     const jobRef = db.collection('jobRequests').doc(jobId);
     const proposalRef = db.collection('proposals').doc(proposalDocId(jobId, uid));
     const boardRef = db.collection('jobBoard').doc(jobId);
+    const planRef = db.collection('vendorPlans').doc(uid);
     const prior = await db.collection('proposals').where('jobId', '==', jobId).get();
     if (isDuplicateProposal({
       vendorUid: uid,
@@ -265,6 +264,7 @@ export const submitProposal = onCall(
       const jobSnap = await tx.get(jobRef);
       const byId = await tx.get(proposalRef);
       const boardSnap = await tx.get(boardRef);
+      const planSnap = vendorData.planTier === 'free' ? await tx.get(planRef) : null;
 
       if (!jobSnap.exists) {
         throw new HttpsError('not-found', 'Job not found.');
@@ -285,6 +285,16 @@ export const submitProposal = onCall(
       }
       if (byId.exists) {
         throw new HttpsError('already-exists', '你已經向此工作提交過報價。');
+      }
+      if (planSnap) {
+        const quotes = nextFreeQuote(planSnap.data()?.quotes, Date.now());
+        if (!quotes) {
+          throw new HttpsError(
+            'resource-exhausted',
+            `基本版每月可報價 ${FREE_QUOTES_PER_MONTH} 次，今個月已用完，下月 1 號重新計算。`,
+          );
+        }
+        tx.set(planRef, { quotes }, { merge: true });
       }
 
       tx.set(proposalRef, {

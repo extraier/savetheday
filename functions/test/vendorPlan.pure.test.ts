@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, DAY_MS, parseDay, paidSegments, portfolioLimitError, reminderDue, resolvePlan, trialEnd,
+  addMonths, DAY_MS, nextFreeQuote, parseDay, paidSegments, portfolioLimitError, reminderDue, resolvePlan,
+  trialEnd, trialEnquiries, trialStart,
   type Payment,
 } from '../src/vendorPlan.pure';
 
@@ -17,10 +18,47 @@ describe('merchant plan dates', () => {
     expect(parseDay('2027-02-30')).toBeNull();
   });
 
-  it('gives 90 days from the claim, or from launch for earlier merchants', () => {
+  it('counts the trial from the claim, or from launch for earlier merchants', () => {
     const launch = day('2027-01-01');
-    expect(trialEnd(day('2026-06-01'), launch)).toBe(launch + 90 * DAY_MS);
-    expect(trialEnd(day('2027-02-01'), launch)).toBe(day('2027-02-01') + 90 * DAY_MS);
+    expect(trialStart(day('2026-06-01'), launch)).toBe(launch);
+    expect(trialStart(day('2027-02-01'), launch)).toBe(day('2027-02-01'));
+  });
+
+  it('ends the trial after 90 days and three enquiries, with two weeks of notice', () => {
+    const start = day('2027-01-01');
+    const on = (...days: number[]) => days.map((d) => start + d * DAY_MS);
+    expect(trialEnd(start, [])).toBeNull();
+    expect(trialEnd(start, on(1, 2))).toBeNull();
+    expect(trialEnd(start, on(1, 2, 3))).toBe(start + 90 * DAY_MS);
+    expect(trialEnd(start, on(1, 2, 80))).toBe(start + 94 * DAY_MS);
+    expect(trialEnd(start, on(1, 2, 200))).toBe(start + 214 * DAY_MS);
+  });
+
+  it('keeps enquiries already counted, and ignores those before the trial', () => {
+    expect(trialEnquiries([20], [30, 5, 20], 10)).toEqual([20, 30]);
+    expect(trialEnquiries([20, 30], [], 10)).toEqual([20, 30]);
+    expect(trialEnquiries([], [50, 40, 30, 20], 10)).toEqual([20, 30, 40]);
+  });
+
+  it('keeps Pro on an open trial, and holds a Pro payment until it ends', () => {
+    const now = day('2028-01-01');
+    const open = { tier: 'pro', status: 'trial', until: null, coveredUntil: null, trialEndsAt: null };
+    expect(resolvePlan([], null, now)).toEqual(open);
+    const early = [pay('pro', 1, '2027-03-10')];
+    expect(resolvePlan(early, null, now)).toEqual(open);
+    expect(resolvePlan(early, day('2028-02-01'), now)).toMatchObject({ status: 'trial', coveredUntil: day('2028-03-01') });
+    expect(resolvePlan([pay('premium', 1, '2028-01-01')], null, now)).toMatchObject({
+      tier: 'premium', status: 'paid', until: day('2028-02-01'), coveredUntil: null,
+    });
+    expect(reminderDue(resolvePlan([], null, now), undefined, now)).toBe(false);
+  });
+
+  it('allows three 基本版 quotes a month, by the Hong Kong calendar', () => {
+    const now = Date.parse('2027-01-31T15:59:00Z'); // 23:59 in Hong Kong
+    expect(nextFreeQuote(undefined, now)).toEqual({ month: '2027-01', count: 1 });
+    expect(nextFreeQuote({ month: '2027-01', count: 2 }, now)).toEqual({ month: '2027-01', count: 3 });
+    expect(nextFreeQuote({ month: '2027-01', count: 3 }, now)).toBeNull();
+    expect(nextFreeQuote({ month: '2027-01', count: 3 }, now + 60_000)).toEqual({ month: '2027-02', count: 1 });
   });
 
   const end = day('2027-04-01');
