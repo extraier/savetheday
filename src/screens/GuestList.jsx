@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { sanitizeGuestForHelper } from '../lib/helpers';
-import { rsvpInvitations } from '../lib/rsvp';
+import { rsvpDeadlineMs, rsvpInvitations } from '../lib/rsvp';
+import { GuestMailing, InviteChip, WhatsappDialog } from '../components/GuestMailing';
 import { GuestBulkImport } from '../components/GuestBulkImport';
 import { RsvpChip, RsvpDetail, RsvpSummary } from '../components/RsvpSummary';
 import {
@@ -14,6 +15,7 @@ import {
   Pencil,
   ChevronDown,
   ChevronRight,
+  MessageCircle,
 } from 'lucide-react';
 
 export function GuestList({
@@ -37,7 +39,9 @@ export function GuestList({
   onOpenRsvpSettings,
   onImportGuests,
   onUndoImport,
+  mailing = null, // { ownerUid, eventId, eventName, onWhatsappOpened }
 }) {
+  const [whatsappGuest, setWhatsappGuest] = useState(null);
   const [rsvpFilter, setRsvpFilter] = useState('all');
   const [addMode, setAddMode] = useState('single'); // 'single' | 'family'
   const [expandedHouseholds, setExpandedHouseholds] = useState(new Set());
@@ -58,6 +62,9 @@ export function GuestList({
       })
       .map((g) => g.id),
   );
+  const deadline = rsvpDeadlineMs(rsvpConfig?.deadlineAt);
+  const rsvpOpen = rsvpConfig?.enabled === true && (deadline === null || deadline >= Date.now());
+  const onWhatsapp = mailing && userRole === 'owner' ? setWhatsappGuest : undefined;
   const rsvpEntries = rsvpInvitations(safeGuests);
   const rsvpById = new Map(rsvpEntries.map((entry) => [entry.guest.id, entry]));
   const rsvpActive = rsvpConfig?.enabled === true || rsvpEntries.some((entry) => entry.status !== 'pending');
@@ -109,6 +116,20 @@ export function GuestList({
         />
       )}
 
+      {userRole === 'owner' && mailing && guests.length > 0 && (
+        <GuestMailing ownerUid={mailing.ownerUid} eventId={mailing.eventId} rsvpOpen={rsvpOpen} />
+      )}
+      {whatsappGuest && (
+        <WhatsappDialog
+          guest={whatsappGuest}
+          ownerUid={mailing.ownerUid}
+          eventId={mailing.eventId}
+          eventName={mailing.eventName}
+          rsvpOpen={rsvpOpen}
+          onOpened={mailing.onWhatsappOpened}
+          onClose={() => setWhatsappGuest(null)}
+        />
+      )}
       {userRole === 'owner' && onImportGuests && (
         <GuestBulkImport guests={guests} onAddMany={onImportGuests} onRemoveMany={onUndoImport} />
       )}
@@ -145,6 +166,7 @@ export function GuestList({
                   onShowQr={onShowQr}
                   onCheckIn={onCheckIn}
                   onEditGuest={onEditGuest}
+                  onWhatsapp={onWhatsapp}
                   isExpanded={expandedHouseholds.has(guest.householdId || guest.guestId)}
                   onToggleExpand={() => toggleHousehold(guest.householdId || guest.guestId)}
                 />
@@ -184,6 +206,7 @@ export function GuestList({
                       onShowQr={onShowQr}
                       onCheckIn={onCheckIn}
                       onEditGuest={onEditGuest}
+                  onWhatsapp={onWhatsapp}
                       isExpanded={expandedHouseholds.has(guest.householdId || guest.guestId)}
                       onToggleExpand={() => toggleHousehold(guest.householdId || guest.guestId)}
                     />
@@ -408,7 +431,7 @@ export function GuestList({
   );
 }
 
-function GuestRow({ guest, rsvp, userRole, helperPerms, onPreviewAsGuest, onShowQr, onCheckIn, onEditGuest }) {
+function GuestRow({ guest, rsvp, userRole, helperPerms, onPreviewAsGuest, onShowQr, onCheckIn, onEditGuest, onWhatsapp }) {
   // canViewGiftAmount gates the actual dollar amount, but helpers always see
   // whether the gift was given (the hasGifted flag). This matches the owner's
   // intent: helpers should know "did this guest pay?" without seeing how much.
@@ -435,6 +458,7 @@ function GuestRow({ guest, rsvp, userRole, helperPerms, onPreviewAsGuest, onShow
       <td className="p-4 text-center">
         <div className="flex flex-col items-center gap-1">
           {rsvp && <RsvpChip entry={rsvp} />}
+          {onWhatsapp && <InviteChip guest={guest} />}
           {guest.hasAttended ? (
             <span className="text-green-600 font-bold text-[10px] bg-green-50 px-2 py-0.5 rounded border border-green-200">
               已報到
@@ -472,6 +496,7 @@ function GuestRow({ guest, rsvp, userRole, helperPerms, onPreviewAsGuest, onShow
             >
               <Smartphone className="w-4 h-4" />
             </button>
+            {onWhatsapp && <WhatsappButton guest={guest} onClick={onWhatsapp} />}
             <button
               onClick={() => onShowQr(guest)}
               className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg"
@@ -517,6 +542,7 @@ function GuestTableFragment({
   onShowQr,
   onCheckIn,
   onEditGuest,
+  onWhatsapp,
   isExpanded,
   onToggleExpand,
 }) {
@@ -537,6 +563,7 @@ function GuestTableFragment({
         onShowQr={onShowQr}
         onCheckIn={onCheckIn}
         onEditGuest={onEditGuest}
+                  onWhatsapp={onWhatsapp}
       />
     );
   }
@@ -575,6 +602,7 @@ function GuestTableFragment({
         <td className="p-4 text-center">
           <div className="flex flex-col items-center gap-1">
             {rsvp && <RsvpChip entry={rsvp} />}
+            {onWhatsapp && <InviteChip guest={guest} />}
             <HouseholdStatus guest={guest} members={members} helperPerms={helperPerms} />
           </div>
         </td>
@@ -587,6 +615,7 @@ function GuestTableFragment({
             >
               <Pencil className="w-4 h-4" />
             </button>
+            {onWhatsapp && <WhatsappButton guest={guest} onClick={onWhatsapp} />}
             <button
               onClick={() => onShowQr(guest)}
               className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg"
@@ -624,6 +653,7 @@ function GuestTableFragment({
               >
                 <Pencil className="w-3 h-3" />
               </button>
+              {onWhatsapp && <WhatsappButton guest={m} onClick={onWhatsapp} />}
               <button
                 onClick={() => onShowQr(m)}
                 className="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded border border-indigo-200"
@@ -694,6 +724,7 @@ function GuestCard({
   onShowQr,
   onCheckIn,
   onEditGuest,
+  onWhatsapp,
   isExpanded,
   onToggleExpand,
 }) {
@@ -737,6 +768,7 @@ function GuestCard({
                 >
                   <Pencil className="w-4 h-4" />
                 </button>
+                {onWhatsapp && <WhatsappButton guest={guest} onClick={onWhatsapp} />}
                 <button
                   onClick={() => onShowQr(guest)}
                   className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg"
@@ -757,6 +789,7 @@ function GuestCard({
               <span className="text-slate-300">·</span>
               <HouseholdStatus guest={guest} members={members} helperPerms={helperPerms} />
               {rsvp && <RsvpChip entry={rsvp} />}
+              {onWhatsapp && <InviteChip guest={guest} />}
             </div>
             {rsvp && <RsvpDetail guest={guest} />}
           </div>
@@ -783,6 +816,7 @@ function GuestCard({
         onShowQr={onShowQr}
         onCheckIn={onCheckIn}
         onEditGuest={onEditGuest}
+                  onWhatsapp={onWhatsapp}
       />
     </div>
   );
@@ -801,6 +835,7 @@ function SingleGuestInline({
   onShowQr,
   onCheckIn,
   onEditGuest,
+  onWhatsapp,
   compact,
 }) {
   const canSeeGiftAmount = !helperPerms || helperPerms.canViewGiftAmount;
@@ -839,6 +874,7 @@ function SingleGuestInline({
               </span>
             )}
             {rsvp && <RsvpChip entry={rsvp} />}
+            {onWhatsapp && <InviteChip guest={guest} />}
           </div>
         )}
         {rsvp && <RsvpDetail guest={guest} />}
@@ -864,6 +900,7 @@ function SingleGuestInline({
               <Smartphone className="w-4 h-4" />
             </button>
           )}
+          {onWhatsapp && <WhatsappButton guest={guest} onClick={onWhatsapp} />}
           <button
             onClick={() => onShowQr(guest)}
             className="p-2 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg"
@@ -889,5 +926,19 @@ function SingleGuestInline({
         </button>
       )}
     </div>
+  );
+}
+
+function WhatsappButton({ guest, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(guest)}
+      className="p-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg"
+      title="用 WhatsApp 發送喜帖"
+      aria-label={`用 WhatsApp 發送喜帖畀 ${guest.name}`}
+    >
+      <MessageCircle className="w-4 h-4" />
+    </button>
   );
 }

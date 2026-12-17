@@ -6,7 +6,7 @@
  *     "cd functions && npx vitest run --no-coverage test/rsvp.emulator.test.ts"
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { deleteApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 
 const RUN = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
@@ -53,7 +53,8 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
   });
 
   afterAll(async () => {
-    if (db) await db.terminate();
+    // Test files share one process; leave no closed connection behind.
+    await Promise.all(getApps().map(deleteApp));
   });
 
   const open = (extra = {}) =>

@@ -28,7 +28,8 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { shareTokenReuse } from './shareTokenPure';
+import { shareLinkExpiry, shareTokenReuse } from './shareTokenPure';
+import { OwnershipError, assertOwnerOrCoOwner, readExpiresAtMillis } from './guestExperience.pure';
 // 2026-08-14 — mergeOverride is the pure-logic helper for invitation
 // metadata overrides. Lives in its own file so test code can import
 // it without pulling in firebase-admin.
@@ -42,7 +43,6 @@ import { sendViaSendgrid } from './sendgridMailer';
 // artifacts/{appId}/users/{ownerUid}/guestLinks/{auth.uid}, after which
 // Firestore Rules hasValidGuestLink() unlocks their read of the event doc.
 // See firestore.rules §guestLinks.
-const LINK_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
 function signLinkToken(ownerUid: string, eventId: string, guestId: string, expiresAt: number): string {
   const secret = LINK_SECRET.value();
@@ -51,8 +51,10 @@ function signLinkToken(ownerUid: string, eventId: string, guestId: string, expir
   return `${Buffer.from(payload).toString('base64url')}.${sig}`;
 }
 
-function buildShareUrl(appBase: string, ownerUid: string, eventId: string, guestId: string): string {
-  const expiresAt = Date.now() + LINK_TTL_MS;
+export function buildShareUrl(
+  appBase: string, ownerUid: string, eventId: string, guestId: string, eventDate?: string,
+): string {
+  const expiresAt = shareLinkExpiry(eventDate, Date.now());
   const token = signLinkToken(ownerUid, eventId, guestId, expiresAt);
   return `${appBase}/?o=${ownerUid}&e=${eventId}&g=${guestId}&token=${token}`;
 }
@@ -88,6 +90,8 @@ const LINK_SECRET = defineSecret('LINK_SECRET');  // HMAC secret for guest share
 //   gcloud secrets versions add SMTP_URL --data-file=- --project=savetheday-2377a)
 
 interface SendInvitationsInput {
+  /** The couple account that holds the wedding. Defaults to the caller. */
+  ownerUid?: string;
   eventId: string;
   invitationId: string;
   guestIds: string[];
@@ -150,9 +154,138 @@ export const sendInvitationsV2 = onCall(
   },
 );
 
+/** Everything one invitation email needs besides the guest. */
+export interface DeliveryContext {
+  appBase: string;
+  smtpUrl: string;
+  from: string;
+  ownerUid: string;
+  eventId: string;
+  event: any;
+  invitation: any;
+  ownerProfile: { displayName?: string; email?: string };
+}
+
+/**
+ * Build and send one guest's (or one family's) email. Used by the
+ * invitation editor and by one-click sending, so both look the same.
+ */
+export async function deliverInvitation(
+  ctx: DeliveryContext,
+  guest: any,
+  members: any[],
+  options: { customMessage?: string; notice?: string; reminder?: boolean } = {},
+) {
+  const { appBase, ownerUid, eventId, event, invitation, ownerProfile } = ctx;
+  const { customMessage } = options;
+  const isFamily = members.length > 0;
+  const eventDate = mergeOverride(invitation.dateOverride as string | undefined, event.date);
+  // Build per-recipient QR codes (parent + each member).
+  const recipientQrs: { label: string; png: Buffer }[] = [];
+  const allRecipients = [guest, ...members];
+  for (const r of allRecipients) {
+    const shareUrl = buildShareUrl(appBase, ownerUid, eventId, r.guestId, eventDate);
+    const png = await QRCode.toBuffer(shareUrl, {
+      errorCorrectionLevel: 'H',
+      width: 500,
+      margin: 1,
+      color: { dark: '#312e81', light: '#ffffff' },
+    });
+    recipientQrs.push({ label: r.name, png });
+  }
+
+  const html = renderEmailHtml({
+    guestName: guest.name || '尊貴的嘉賓',
+    isFamily,
+    memberNames: isFamily ? members.map((m) => String(m.name || '')) : [],
+    eventName: event.name || '婚禮晚宴',
+    // 2026-08-14 — invitation-level overrides take precedence
+    // over the canonical event record. Empty override = fall
+    // back to event value. This lets the user nudge the date
+    // shown on the invitation without rewriting the event
+    // record (which powers RSVP, dashboard cards, vendor
+    // dashboards, etc.).
+    eventDate,
+    eventTime: mergeOverride(invitation.timeOverride as string | undefined, event.time),
+    venue: mergeOverride(invitation.venueOverride as string | undefined, event.venue),
+    address: mergeOverride(invitation.addressOverride as string | undefined, event.address),
+    ownerMessage: customMessage || (invitation.ownerMessage as string) || '',
+    bgUrl: invitation.bgUrl as string | null | undefined,
+    templateId: invitation.templateId as string,
+    notice: options.notice,
+  });
+
+  // Family emails get N attachments (one QR per person); singles get one.
+  const attachments = recipientQrs.map((qr, i) => ({
+    filename: isFamily ? `qr-${i + 1}-${qr.label}.png` : 'invitation-qr.png',
+    content: qr.png,
+    cid: `invitation-qr-${i}`,
+  }));
+  const primaryShareUrl = buildShareUrl(appBase, ownerUid, eventId, guest.guestId, eventDate);
+
+  // From / Reply-To:
+  // - `From` stays on the savetheday.io domain (verified SPF/DKIM) so
+  //   the email lands in the inbox instead of spam.
+  // - The display name shows the couple so the recipient sees
+  //   "Roger & Yuki 敬邀 <noreply@savetheday.io>" in their inbox.
+  // - `replyTo` is the owner's personal mailbox so replies land in
+  //   their real inbox (not bounced by no-reply@).
+  const ownerDisplayName =
+    ownerProfile.displayName ||
+    (event.ownerName as string | undefined) ||
+    (invitation.ownerName as string | undefined) ||
+    '新人';
+  const ownerReplyEmail =
+    ownerProfile.email ||
+    (event.ownerEmail as string | undefined) ||
+    (invitation.ownerEmail as string | undefined);
+  const fromAddress = ctx.from || 'no-reply@savetheday.io';
+  return sendViaSendgrid({
+    smtpUrl: ctx.smtpUrl,
+    from: fromAddress,
+    fromName: `${ownerDisplayName} 敬邀`,
+    to: String(guest.email).trim(),
+    subject: options.reminder
+      ? `${event.name || '婚禮'} · 請回覆出席`
+      : isFamily
+      ? `${event.name || '婚禮'} · ${guest.name} 家庭專屬電子喜帖（${members.length + 1}位）`
+      : `${event.name || '婚禮'} · 您的專屬電子喜帖`,
+    html: html.replace(/\{\{PRIMARY_QR\}\}/g, primaryShareUrl),
+    replyTo: ownerReplyEmail ?? undefined,
+    attachments: attachments.map(a => ({
+      filename: a.filename,
+      content: Buffer.isBuffer(a.content) ? a.content : Buffer.from(a.content),
+      type: 'image/png',
+      disposition: 'inline',
+      cid: a.cid,
+    })),
+  });
+}
+
+export async function loadOwnerProfile(
+  ownerUid: string,
+): Promise<{ displayName?: string; email?: string }> {
+  let ownerProfile: { displayName?: string; email?: string } = {};
+  try {
+    const ownerSnap = await db
+      .collectionGroup('users')
+      .where('uid', '==', ownerUid)
+      .limit(1)
+      .get();
+    if (!ownerSnap.empty) {
+      ownerProfile = ownerSnap.docs[0].data() as { displayName?: string; email?: string };
+    }
+  } catch (e) {
+    // Non-fatal — fall back to event-level fields if owner profile fetch fails.
+    console.warn('[sendInvitations] could not load owner profile:', e);
+  }
+  return ownerProfile;
+}
+
 async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
     if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
     const { eventId, invitationId, guestIds, customMessage } = req.data as SendInvitationsInput;
+    const ownerUid = String(req.data.ownerUid || req.auth.uid);
     if (!eventId || !invitationId || !Array.isArray(guestIds) || guestIds.length === 0) {
       throw new HttpsError('invalid-argument', 'eventId, invitationId, guestIds required.');
     }
@@ -160,7 +293,6 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
       throw new HttpsError('invalid-argument', 'Max 200 guests per batch.');
     }
 
-    const ownerUid = req.auth.uid;
     const appBase = APP_BASE_URL.value() || 'https://savetheday.io';
 
     // Load invitation + event + guests.
@@ -171,6 +303,15 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
       db.collection('artifacts').doc(APP_ID).collection('users').doc(ownerUid)
         .collection('events').doc(eventId).get(),
     ]);
+
+    if (ownerUid !== req.auth.uid) {
+      try {
+        assertOwnerOrCoOwner(eventSnap.data(), ownerUid, req.auth.uid);
+      } catch (err) {
+        if (err instanceof OwnershipError) throw new HttpsError(err.code, err.message);
+        throw err;
+      }
+    }
 
     // Self-heal: if the invitation doc doesn't exist (first-time send, or the
     // client-side ensureDefaultDoc effect didn't fire because the editor never
@@ -229,20 +370,7 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
     // couple's name in the From display field and route replies to their
     // personal mailbox. Uses collectionGroup because the Firestore layout
     // is artifacts/{appId}/users/{uid} with a variable appId segment.
-    let ownerProfile: { displayName?: string; email?: string } = {};
-    try {
-      const ownerSnap = await db
-        .collectionGroup('users')
-        .where('uid', '==', ownerUid)
-        .limit(1)
-        .get();
-      if (!ownerSnap.empty) {
-        ownerProfile = ownerSnap.docs[0].data() as { displayName?: string; email?: string };
-      }
-    } catch (e) {
-      // Non-fatal — fall back to event-level fields if owner profile fetch fails.
-      console.warn('[sendInvitations] could not load owner profile:', e);
-    }
+    const ownerProfile = await loadOwnerProfile(ownerUid);
 
     // 2026-07-27 — Moved to event-scoped path: /users/{ownerUid}/events/{eventId}/guests.
     // The owner-scoped /guests/ collection no longer exists (the rules block
@@ -320,12 +448,13 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
     }
 
     const results: SendResult[] = [];
+    const delivery: DeliveryContext = {
+      appBase, smtpUrl: smtpUrlRaw, from: SMTP_FROM.value(), ownerUid, eventId, event, invitation, ownerProfile,
+    };
 
     for (const unit of units) {
       const guest = unit.contactGuest;
       const email = guest.email as string | undefined;
-      const name = guest.name as string | undefined;
-      const isFamily = unit.memberRows.length > 0;
 
       if (!email) {
         results.push({
@@ -336,40 +465,6 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
         });
         continue;
       }
-
-      // Build per-recipient QR codes (parent + each member).
-      const recipientQrs: { label: string; png: Buffer }[] = [];
-      const allRecipients = isFamily ? [guest, ...unit.memberRows] : [guest];
-      for (const r of allRecipients) {
-        const shareUrl = buildShareUrl(appBase, ownerUid, eventId, r.guestId);
-        const png = await QRCode.toBuffer(shareUrl, {
-          errorCorrectionLevel: 'H',
-          width: 500,
-          margin: 1,
-          color: { dark: '#312e81', light: '#ffffff' },
-        });
-        recipientQrs.push({ label: r.name, png });
-      }
-
-      const html = renderEmailHtml({
-        guestName: name || '尊貴的嘉賓',
-        isFamily,
-        memberNames: isFamily ? unit.memberRows.map((m: any) => m.data().name) : [],
-        eventName: event.name || '婚禮晚宴',
-        // 2026-08-14 — invitation-level overrides take precedence
-        // over the canonical event record. Empty override = fall
-        // back to event value. This lets the user nudge the date
-        // shown on the invitation without rewriting the event
-        // record (which powers RSVP, dashboard cards, vendor
-        // dashboards, etc.).
-        eventDate: mergeOverride(invitation.dateOverride as string | undefined, event.date),
-        eventTime: mergeOverride(invitation.timeOverride as string | undefined, event.time),
-        venue: mergeOverride(invitation.venueOverride as string | undefined, event.venue),
-        address: mergeOverride(invitation.addressOverride as string | undefined, event.address),
-        ownerMessage: customMessage || (invitation.ownerMessage as string) || '',
-        bgUrl: invitation.bgUrl as string | null | undefined,
-        templateId: invitation.templateId as string,
-      });
 
       if (dryRun) {
         results.push({
@@ -382,49 +477,12 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
       }
 
       try {
-        // Family emails get N attachments (one QR per person); singles get one.
-        const attachments = recipientQrs.map((qr, i) => ({
-          filename: isFamily ? `qr-${i + 1}-${qr.label}.png` : 'invitation-qr.png',
-          content: qr.png,
-          cid: `invitation-qr-${i}`,
-        }));
-        const primaryShareUrl = buildShareUrl(appBase, ownerUid, eventId, guest.guestId);
-
-        // From / Reply-To:
-        // - `From` stays on the savetheday.io domain (verified SPF/DKIM) so
-        //   the email lands in the inbox instead of spam.
-        // - The display name shows the couple so the recipient sees
-        //   "Roger & Yuki 敬邀 <noreply@savetheday.io>" in their inbox.
-        // - `replyTo` is the owner's personal mailbox so replies land in
-        //   their real inbox (not bounced by no-reply@).
-        const ownerDisplayName =
-          ownerProfile.displayName ||
-          (event.ownerName as string | undefined) ||
-          (invitation.ownerName as string | undefined) ||
-          '新人';
-        const ownerReplyEmail =
-          ownerProfile.email ||
-          (event.ownerEmail as string | undefined) ||
-          (invitation.ownerEmail as string | undefined);
-        const fromAddress = SMTP_FROM.value() || 'no-reply@savetheday.io';
-        const sendResult = await sendViaSendgrid({
-          smtpUrl: smtpUrlRaw,
-          from: fromAddress,
-          fromName: `${ownerDisplayName} 敬邀`,
-          to: email,
-          subject: isFamily
-            ? `${event.name || '婚禮'} · ${guest.name} 家庭專屬電子喜帖（${unit.memberRows.length + 1}位）`
-            : `${event.name || '婚禮'} · 您的專屬電子喜帖`,
-          html: html.replace(/\{\{PRIMARY_QR\}\}/g, primaryShareUrl),
-          replyTo: ownerReplyEmail ?? undefined,
-          attachments: attachments.map(a => ({
-            filename: a.filename,
-            content: Buffer.isBuffer(a.content) ? a.content : Buffer.from(a.content),
-            type: 'image/png',
-            disposition: 'inline',
-            cid: a.cid,
-          })),
-        });
+        const sendResult = await deliverInvitation(
+          delivery,
+          guest,
+          unit.memberRows.map((m) => m.data()),
+          { customMessage },
+        );
         if (!sendResult.ok) {
           console.error('[sendInvitationsV2] mail error:', sendResult.error);
           throw new HttpsError('internal', `mail send failed: ${sendResult.error}`);
@@ -432,6 +490,10 @@ async function _sendInvitationsImpl(req: any): Promise<SendInvitationsResult> {
         // Mark the parent + every member as "sent" in the results array so the
         // editor's per-guest counts stay accurate.
         results.push({ guestId: guest.guestId, email, status: 'sent' });
+        // Recorded so one-click sending does not write to them again.
+        await guestById[guest.guestId].ref
+          .update({ inviteStatus: 'sent', inviteSentAt: FieldValue.serverTimestamp() })
+          .catch((e) => console.warn('[sendInvitationsV2] could not record the send:', e));
         for (const m of unit.memberRows) {
           const mData = m.data();
           results.push({
@@ -545,8 +607,10 @@ export function renderEmailHtml(args: {
   ownerMessage: string;
   bgUrl?: string | null;
   templateId: string;
+  /** A plain line above the button, e.g. the RSVP deadline. */
+  notice?: string;
 }): string {
-  const { guestName, isFamily, memberNames, eventName, eventDate, eventTime, venue, address, ownerMessage, bgUrl, templateId } = args;
+  const { guestName, isFamily, memberNames, eventName, eventDate, eventTime, venue, address, ownerMessage, bgUrl, templateId, notice } = args;
   const tpl = getEmailTemplate(templateId);
   const p = tpl.palette;
 
@@ -607,6 +671,7 @@ export function renderEmailHtml(args: {
             <img src="cid:invitation-qr-0" alt="QR Code" width="200" height="200" style="display:block;border-radius:8px;" />
             <p style="margin:8px 0 0;font-size:11px;color:${cardAccent};font-family:monospace;font-weight:700;">入場請出示此 QR Code</p>
           </div>
+          ${notice ? `<p style="margin:24px 0 0;font-size:15px;font-weight:700;color:${cardText};">${escapeHtml(notice)}</p>` : ''}
           <div style="margin:24px 0 8px;">
             <a href="{{PRIMARY_QR}}" style="display:inline-block;padding:14px 32px;background:${cardAccent};color:#ffffff;text-decoration:none;border-radius:12px;font-weight:700;font-size:14px;">開啟專屬電子喜帖</a>
           </div>
@@ -719,6 +784,18 @@ export const verifyShareToken = onCall(
       throw new HttpsError('not-found', 'invited guest not found on this event');
     }
     const guestDocId = guests.docs[0].id;
+    // The couple sees 已打開 on their list. Their own test does not count.
+    const markOpened = async () => {
+      if (authUid === ownerUid || guests.docs[0].data().linkOpenedAt) return;
+      const guestRef = guests.docs[0].ref;
+      try {
+        const event = (await guestRef.parent.parent!.get()).data();
+        if (Array.isArray(event?.coOwners) && event.coOwners.includes(authUid)) return;
+        await guestRef.update({ linkOpenedAt: FieldValue.serverTimestamp() });
+      } catch (e) {
+        console.warn('[verifyShareToken] could not record the open:', e);
+      }
+    };
 
     // Bind link → authUid. The doc id is the caller's auth.uid by design
     // (firestore.rules match /guestLinks/{linkDocId} keys reads by uid).
@@ -746,12 +823,17 @@ export const verifyShareToken = onCall(
         // epoch ms (rules compare that int to request.time and deny).
         const patch: Record<string, unknown> = {};
         if (!data.guestDocId) patch.guestDocId = guestDocId;
-        if (typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt)) {
-          patch.expiresAt = Timestamp.fromMillis(data.expiresAt);
+        // A newer link (a reminder, say) extends access on this device.
+        const currentMs = readExpiresAtMillis(data.expiresAt);
+        if (typeof data.expiresAt === 'number' || !(currentMs >= expiresAt)) {
+          patch.expiresAt = Timestamp.fromMillis(
+            Number.isFinite(currentMs) ? Math.max(currentMs, expiresAt) : expiresAt,
+          );
         }
         if (Object.keys(patch).length > 0) {
           await linkRef.set(patch, { merge: true });
         }
+        await markOpened();
         return { ok: true, ownerUid, eventId, guestId };
       }
       throw new HttpsError('already-exists', 'a different link is bound to this session');
@@ -769,6 +851,7 @@ export const verifyShareToken = onCall(
       redeemedAt: FieldValue.serverTimestamp(),
       revoked: false,
     });
+    await markOpened();
     return { ok: true, ownerUid, eventId, guestId };
   },
 );

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { X, Mail } from 'lucide-react';
 import {
   doc,
-  setDoc,
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
@@ -73,31 +72,10 @@ export function QrCodeModal({
     }
     setSendingEmail(true);
     try {
-      // Ensure the invitation doc exists before calling sendInvitations
-      // (autosave only fires on edit; first-send was failing previously)
-      const ref = doc(
-        db,
-        'artifacts',
-        appId,
-        'users',
-        canonicalOwnerUid,
-        'invitations',
-        invitationId,
-      );
-      await setDoc(
-        ref,
-        {
-          templateId: 'plain',
-          bgUrl: null,
-          ownerMessage: '',
-          updatedAt: serverTimestamp(),
-          createdAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
       // 2026-07-22 — Using Vercel proxy (callFirebaseFn above)
       // to bypass Cloud Run CORS preflight rejection.
       const result = await callFirebaseFn('sendInvitationsV2', {
+        ownerUid: canonicalOwnerUid,
         eventId: canonicalEventId,
         invitationId,
         guestIds: [guest.guestId],

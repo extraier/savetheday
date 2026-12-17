@@ -994,6 +994,7 @@ function SendButton({ ownerUid, eventId, invitationId, guestIds, customMessage, 
     try {
       // 2026-07-22 — Vercel proxy bypasses Cloud Run CORS preflight.
       const result = await callFirebaseFn('sendInvitationsV2', {
+        ownerUid,
         eventId,
         invitationId,
         guestIds,
