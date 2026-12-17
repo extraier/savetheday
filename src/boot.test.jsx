@@ -116,7 +116,7 @@ describe('Boot landing shell', () => {
   it('renders a legal notice without the app', async () => {
     window.history.pushState({}, '', '/privacy');
     render(<Boot />);
-    expect(await screen.findByText(/尚未在應用程式內刊登/)).toBeTruthy();
+    expect(await screen.findByText(/個人資料（私隱）條例/)).toBeTruthy();
     expect(screen.queryByText('FULL_APP')).toBeNull();
   });
 });
