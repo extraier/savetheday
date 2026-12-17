@@ -197,7 +197,14 @@ function ActivationPill({ signupStatus, expiresAt }) {
   );
 }
 
+const APPROVAL_EMAIL_NOTICE = {
+  sent: '已批准，並已電郵通知商戶。',
+  failed: '已批准，但電郵寄唔出。請用其他方法通知商戶。',
+  'no-account': '已批准。呢個商戶未有登入帳戶，所以冇寄電郵。',
+};
+
 export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
+  const [approvalNotice, setApprovalNotice] = useState('');
   const [vendors, setVendors] = useState([]);
   const [total, setTotal] = useState(0);
   const [nextPageToken, setNextPageToken] = useState(null);
@@ -602,6 +609,14 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
         </button>
       </div>
 
+      <div role="status">
+        {approvalNotice && (
+          <p className="mb-4 p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-sm font-bold text-emerald-900">
+            {approvalNotice}
+          </p>
+        )}
+      </div>
+
       {error && (
         <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -993,7 +1008,8 @@ export function AdminVendors({ user, isAdmin, onOpenImportVendors }) {
         <VendorEditModal
           vendor={editingVendor}
           onClose={() => setEditingVendor(null)}
-          onSaved={(updated) => {
+          onSaved={(updated, approvalEmail) => {
+            setApprovalNotice(APPROVAL_EMAIL_NOTICE[approvalEmail] || '');
             setVendors((prev) =>
               prev.map((row) =>
                 row.vendorUid === updated.vendorUid
@@ -1248,7 +1264,7 @@ function VendorEditModal({ vendor, onClose, onSaved }) {
       const t0 = Date.now();
       const result = await fn({ vendorUid: vendor.vendorUid, updates });
       console.log('[VendorEdit] admin_updateVendor resolved in', Date.now() - t0, 'ms', result?.data);
-      onSaved({ vendorUid: vendor.vendorUid, ...updates });
+      onSaved({ vendorUid: vendor.vendorUid, ...updates }, result?.data?.approvalEmail);
     } catch (err) {
       // The Cloud Functions SDK compresses HttpsError codes; expose
       // them in the UI instead of just the message string so we don't

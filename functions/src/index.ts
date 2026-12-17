@@ -21,6 +21,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, FieldPath, Timestamp } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
+import { isNewApproval, sendApprovalEmail } from './vendorApprovalEmail';
 import * as crypto from 'crypto';
 import { resolveGuestLinkTtlHours } from './guestLinkTtl';
 import { guestLinkIndexDocPath, readGuestLinkIndexPath } from './guestLinkIndex.pure';
@@ -51,6 +52,8 @@ const db = getFirestore();
 const appId = 'savetheday-production';
 
 const HMAC_KEY = defineSecret('LINK_SECRET');
+const SMTP_URL = defineSecret('SMTP_URL');
+const SMTP_FROM = defineSecret('SMTP_FROM');
 
 // HMAC-SHA256 of `${ownerUid}|${eventId}|${guestId}|${expiresAt}`.
 // Mirrors the client-side token signer so QR codes can be verified offline
@@ -1489,7 +1492,7 @@ export const admin_listVendors = onCall({ cors: true, region: "us-central1" }, a
  * to exist in the cloud (until we delete it cleanly) but is no
  * longer referenced from code.
  */
-export const adminUpdateVendor = onCall({ cors: true, region: "us-central1" }, async (req) => {
+export const adminUpdateVendor = onCall({ cors: true, region: "us-central1", secrets: [SMTP_URL, SMTP_FROM] }, async (req) => {
   if (!req.auth) {
     throw new HttpsError('unauthenticated', 'Sign in first.');
   }
@@ -1508,18 +1511,27 @@ export const adminUpdateVendor = onCall({ cors: true, region: "us-central1" }, a
   validateVendorEditable(updates);
 
   const ref = db.collection('vendors').doc(vendorUid);
-  const snap = await ref.get();
-  if (!snap.exists) {
-    throw new HttpsError('not-found', 'Vendor not found.');
-  }
-
-  await ref.update({
-    ...updates,
-    updatedAt: FieldValue.serverTimestamp(),
-    updatedBy: req.auth.uid,
+  const adminUid = req.auth.uid;
+  // Read and write together, so a double click cannot send two approval emails.
+  const before = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      throw new HttpsError('not-found', 'Vendor not found.');
+    }
+    tx.update(ref, {
+      ...updates,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: adminUid,
+    });
+    return snap.data() ?? {};
   });
 
-  return { ok: true, vendorUid };
+  if (!isNewApproval(before.status, updates.status)) return { ok: true, vendorUid };
+  const approvalEmail = await sendApprovalEmail(vendorUid, updates.name ?? before.name, {
+    smtpUrl: SMTP_URL.value(),
+    from: SMTP_FROM.value(),
+  });
+  return { ok: true, vendorUid, approvalEmail };
 });
 
 /**
