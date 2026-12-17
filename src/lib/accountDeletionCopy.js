@@ -8,10 +8,10 @@ export const CO_OWNER_BLOCK_MESSAGE =
   '你嘅婚禮仲有另一半共同管理。請先喺婚禮設定移除對方，或者聯絡我哋轉移婚禮，之後再刪除帳戶。';
 
 /** Published on the error screen users already see. */
-export const SUPPORT_EMAIL = 'cs.savetheday@gmail.com';
+export const SUPPORT_EMAIL = 'support@savetheday.io';
 
 export const SUPPORT_REMOVAL_NOTE =
-  '如果要刪除保留的付款紀錄，或者 cdn.savetheday.io 上面的賓客相片，請電郵 cs.savetheday@gmail.com。';
+  '如果要刪除保留的付款紀錄，或者 cdn.savetheday.io 上面的賓客相片，請電郵 support@savetheday.io。';
 
 export const DELETED_ITEMS = [
   'Firebase 登入帳戶',

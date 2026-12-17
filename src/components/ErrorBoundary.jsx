@@ -65,7 +65,7 @@ export class ErrorBoundary extends React.Component {
             <li>撳 Cmd/Ctrl+R 強制 reload(可能解決暫時性問題)</li>
             <li>
               如果重複出現,請截圖並電郵到{' '}
-              <a href="mailto:cs.savetheday@gmail.com">cs.savetheday@gmail.com</a>
+              <a href="mailto:support@savetheday.io">support@savetheday.io</a>
             </li>
           </ol>
           <details

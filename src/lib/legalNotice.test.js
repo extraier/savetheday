@@ -30,7 +30,7 @@ describe('legal page wiring', () => {
 });
 describe('legalNoticeTitle', () => {
   it('names the page without adding policy clauses', () => {
-    expect(legalNoticeTitle('privacy')).toEqual({ zh: '私隱', en: 'Privacy' });
+    expect(legalNoticeTitle('privacy')).toEqual({ zh: '私隱政策', en: 'Privacy policy' });
     expect(legalNoticeTitle('vendor-terms').zh).toBe('商戶服務條款');
   });
 });
