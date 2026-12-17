@@ -14,7 +14,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 import { OwnershipError, assertOwnerOrCoOwner, readExpiresAtMillis, readRsvpDeadline } from './guestExperience.pure';
 import {
-  MAX_PER_CALL, isServiceFailure, mailUnits, planMailing, skipReason,
+  MAX_PER_CALL, isServiceFailure, mailUnits, serviceErrorCode, planMailing, skipReason,
   type MailGuest, type MailingKind, type MailStatus, type MailUnit,
 } from './guestMailing.pure';
 import { buildShareUrl, deliverInvitation, loadOwnerProfile, type DeliveryContext } from './invitations';
@@ -232,7 +232,7 @@ async function deliver(
     else {
       if (result.uncertain) status = 'unknown';
       // Only the code goes to the couple; the provider's text stays in the log.
-      else if (isServiceFailure(result)) serviceError = String(result.statusCode ?? 'network');
+      else if (isServiceFailure(result)) serviceError = serviceErrorCode(result);
       console.error(`[sendGuestEmails] ${status}:`, result.error);
     }
   } catch (err) {

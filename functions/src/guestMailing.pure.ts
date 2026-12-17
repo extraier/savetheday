@@ -40,6 +40,15 @@ export function isServiceFailure(result: { uncertain?: boolean; statusCode?: num
   return code === undefined || code === 401 || code === 403 || code === 429 || code >= 500;
 }
 
+/**
+ * A short code for support. SendGrid answers 401 both for a bad key and
+ * for used-up credits, so the second gets its own.
+ */
+export function serviceErrorCode(result: { statusCode?: number; error?: string }): string {
+  const code = String(result.statusCode ?? 'network');
+  return /credits? exceeded/i.test(result.error ?? '') ? `${code}-credits` : code;
+}
+
 export const REMINDER_GAP_MS = 3 * 24 * 60 * 60 * 1000;
 export const MAX_PER_CALL = 20;
 
