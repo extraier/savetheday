@@ -7,13 +7,30 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { BadgeCheck, Check } from 'lucide-react';
 import { db, appId } from '../lib/firebase';
 import { isAndroidApp } from '../lib/nativeShell';
-import { PLAN_FEATURES, PLAN_LABELS, PLAN_PRICES, daysLeft, lastDay } from '../lib/vendorPlan';
+import {
+  FREE_QUOTES_PER_MONTH,
+  PLAN_FEATURES,
+  PLAN_LABELS,
+  PLAN_PRICES,
+  TRIAL_DAYS,
+  TRIAL_ENQUIRIES,
+  daysLeft,
+  lastDay,
+  quotesUsed,
+} from '../lib/vendorPlan';
 
 const money = (n) => `HK$${n.toLocaleString('en-US')}`;
 
 function statusText(plan) {
-  if (plan.status === 'free') return '永久免費。作品集會保留，商戶指南顯示頭 5 項。';
+  if (plan.status === 'free') {
+    return `永久免費。每月可報價 ${FREE_QUOTES_PER_MONTH} 次，今個月已用 ${quotesUsed(plan)} 次；回覆訊息冇限制。作品集會保留，商戶指南顯示頭 5 項。`;
+  }
+  if (!plan.until) {
+    const waiting = plan.payments?.some((p) => p.tier === 'pro' && !p.voided);
+    return `試用最少 ${TRIAL_DAYS} 日，而且收到 ${TRIAL_ENQUIRIES} 個新人查詢先會完結。而家收到 ${plan.trialEnquiries?.length || 0} 個。完結前會先通知你。${waiting ? '已付款嘅 Pro 會喺試用完結後先開始計。' : ''}`;
+  }
   const left = `尚餘 ${daysLeft(plan.until)} 日，至 ${lastDay(plan.until)}`;
+  if (!plan.coveredUntil) return `${left}。之後會返回免費 Pro 試用。`;
   if (plan.coveredUntil > plan.until) return `${left}。之後仲有已付款嘅日數，至 ${lastDay(plan.coveredUntil)}。`;
   return `${left}。之後會轉為免費基本版，唔會自動收費。`;
 }

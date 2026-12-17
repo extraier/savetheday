@@ -559,8 +559,9 @@ match /{path=**}/events/{eventId} {
       return isActiveHelper(ownerUid, eventId) && hasAnyHelperViewPerm(ownerUid, eventId);
     }
 
-    // 基本版 merchants cannot send quotes. planTier is only set while
-    // merchant plans are switched on; without it there is no limit.
+    // 基本版 merchants quote only through submitProposal, which counts
+    // their three a month. planTier is only set while merchant plans are
+    // switched on; without it there is no limit.
     function vendorPlanAllowsQuotes(uid) {
       return !exists(/databases/$(database)/documents/vendors/$(uid))
         || get(/databases/$(database)/documents/vendors/$(uid)).data.get('planTier', '') != 'free';

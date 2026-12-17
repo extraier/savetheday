@@ -7,7 +7,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { X } from 'lucide-react';
 import { db, appId, functions } from '../lib/firebase';
-import { PLAN_LABELS, PLAN_PRICES, lastDay } from '../lib/vendorPlan';
+import { PLAN_LABELS, PLAN_PRICES, TRIAL_ENQUIRIES, lastDay } from '../lib/vendorPlan';
 
 const call = async (data) => (await httpsCallable(functions, 'adminVendorPlan')(data)).data;
 const todayHK = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -37,7 +37,7 @@ export function VendorPlanSwitch({ onState, onChanged }) {
       ? '關閉商戶收費？所有商戶會即時恢復無限制，已記錄嘅付款會保留。'
       : state?.launchedAt
         ? '重新開啟商戶收費？試用期會沿用第一次開啟嘅日期。'
-        : '開啟商戶收費？所有已認領嘅商戶由今日起有 90 日免費 Pro，之後認領嘅由認領日起計。';
+        : '開啟商戶收費？所有已認領嘅商戶由今日起免費用 Pro，試滿 90 日而且收到 3 個查詢先完結。之後認領嘅由認領日起計。';
     if (!window.confirm(question)) return;
     setBusy(true);
     setError('');
@@ -150,7 +150,7 @@ export function VendorPlanModal({ vendor, onClose, onSaved }) {
           {plan === undefined
             ? '讀取中'
             : plan
-              ? `${PLAN_LABELS[plan.tier]}${plan.status === 'trial' ? '（免費試用）' : ''}${plan.until ? `，至 ${lastDay(plan.until)}` : ''}${plan.coveredUntil > plan.until ? `；已付款至 ${lastDay(plan.coveredUntil)}` : ''}`
+              ? `${PLAN_LABELS[plan.tier]}${plan.status === 'trial' ? '（免費試用）' : ''}${plan.until ? `，至 ${lastDay(plan.until)}` : ''}${plan.status === 'trial' && !plan.until ? `，未定完結日，收到 ${plan.trialEnquiries?.length || 0}/${TRIAL_ENQUIRIES} 個查詢` : ''}${plan.coveredUntil > plan.until ? `；已付款至 ${lastDay(plan.coveredUntil)}` : ''}`
               : '未有計劃資料，記錄付款後會建立。'}
         </p>
 

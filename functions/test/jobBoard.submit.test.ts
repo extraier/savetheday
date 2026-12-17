@@ -188,3 +188,27 @@ describe('submitProposal duplicate guard', () => {
     expect([...state.docs.keys()].some((path) => path.startsWith('proposals/'))).toBe(false);
   });
 });
+
+describe('submitProposal on 基本版', () => {
+  const free = () => state.docs.set('vendors/vendor-1', { name: 'Sky Photo', rating: 4, planTier: 'free' });
+
+  it('allows three quotes a month, then refuses without saving', async () => {
+    free();
+    for (const id of ['a', 'b', 'c', 'd']) seedJob({ id });
+    await submit('vendor-1', 'a');
+    await expect(submit('vendor-1', 'a')).rejects.toMatchObject({ code: 'already-exists' });
+    await submit('vendor-1', 'b');
+    await submit('vendor-1', 'c');
+    await expect(submit('vendor-1', 'd')).rejects.toMatchObject({ code: 'resource-exhausted' });
+    expect(state.docs.has('proposals/d__vendor-1')).toBe(false);
+    expect(state.docs.get('jobRequests/d')?.proposalsCount).toBe(0);
+    expect(state.docs.get('vendorPlans/vendor-1')?.quotes).toMatchObject({ count: 3 });
+  });
+
+  it('counts nothing for other plans, or while plans are off', async () => {
+    seedVendor();
+    seedJob();
+    await submit();
+    expect(state.docs.has('vendorPlans/vendor-1')).toBe(false);
+  });
+});
