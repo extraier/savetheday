@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Save, Trash2 } from 'lucide-react';
+import { GUEST_GROUPS } from '../../lib/guestImport';
 
 export function EditGuestModal({ isOpen, guest, onClose, onSave, onDelete }) {
   const [form, setForm] = useState(null);
@@ -13,6 +14,7 @@ export function EditGuestModal({ isOpen, guest, onClose, onSave, onDelete }) {
     setForm({
       name: guest.name || '',
       email: guest.email || '',
+      phone: guest.phone || '',
       group: guest.group || '男家親戚',
       tableNumber: guest.tableNumber || '',
       headCount: guest.headCount || 1,
@@ -78,6 +80,18 @@ export function EditGuestModal({ isOpen, guest, onClose, onSave, onDelete }) {
             />
           </div>
 
+          <div>
+            <label htmlFor="edit-guest-phone" className="block text-xs font-bold text-slate-600 mb-1">電話</label>
+            <input
+              id="edit-guest-phone"
+              type="tel"
+              placeholder="選填"
+              className="w-full p-2.5 rounded-lg border border-slate-300 outline-none focus:border-indigo-500"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-600 mb-1">群組</label>
@@ -86,6 +100,8 @@ export function EditGuestModal({ isOpen, guest, onClose, onSave, onDelete }) {
                 value={form.group}
                 onChange={(e) => setForm({ ...form, group: e.target.value })}
               >
+                {/* An imported group may be the couple's own wording. */}
+                {!GUEST_GROUPS.includes(form.group) && <option>{form.group}</option>}
                 <option>男家親戚</option>
                 <option>女家親戚</option>
                 <option>男家朋友</option>

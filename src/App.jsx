@@ -3529,6 +3529,54 @@ export default function App() {
     showToast('✅ 嘉賓已加入名單，已生成專屬 QR Code！');
   };
 
+  // Bulk import. One batch, so a failed import leaves nothing behind.
+  // Returns the new doc ids for undo, or null after showing the error.
+  const handleImportGuests = async (rows) => {
+    if (!user || !currentEvent || rows.length === 0) return null;
+    const guestsCol = collection(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'guests');
+    const batch = writeBatch(db);
+    const createdAt = Date.now();
+    const ids = rows.map((row) => {
+      const ref = doc(guestsCol);
+      batch.set(ref, {
+        eventId: currentEvent.id,
+        guestId: newGuestCode(),
+        name: row.name,
+        phone: row.phone,
+        email: row.email,
+        group: row.group,
+        headCount: row.headCount,
+        tableNumber: '未分配',
+        hasAttended: false,
+        createdAt,
+      });
+      return ref.id;
+    });
+    try {
+      await batch.commit();
+      return ids;
+    } catch (err) {
+      showToast('❌ 匯入失敗，冇加入任何嘉賓：' + (err?.message || '未知錯誤'));
+      return null;
+    }
+  };
+
+  const handleUndoImport = async (ids) => {
+    if (!user || !currentEvent) return false;
+    const batch = writeBatch(db);
+    ids.forEach((id) => batch.delete(
+      doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'guests', id),
+    ));
+    try {
+      await batch.commit();
+      showToast(`已復原，移除咗 ${ids.length} 個嘉賓`);
+      return true;
+    } catch (err) {
+      showToast('❌ 復原失敗：' + (err?.message || '未知錯誤'));
+      return false;
+    }
+  };
+
   /**
    * Restore 2026-07-02: handleAddFamily — atomic batch write of 1 parent + N members.
    * Schema:
@@ -3642,6 +3690,7 @@ export default function App() {
     await updateDoc(ref, {
       name: formData.name,
       email: formData.email || '',
+      phone: formData.phone || '',
       group: formData.group,
       tableNumber: formData.tableNumber,
       headCount: formData.headCount,
@@ -5362,6 +5411,8 @@ export default function App() {
                       onEditGuest={setEditingGuest}
                       rsvpConfig={guestExperience?.rsvp || null}
                       onOpenRsvpSettings={() => setEventSettingsTarget(currentEvent)}
+                      onImportGuests={handleImportGuests}
+                      onUndoImport={handleUndoImport}
                     />
                   ) : (
                     // 2026-09-26 — V2 #3.5 / P13.5 follow-up.

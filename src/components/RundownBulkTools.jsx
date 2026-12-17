@@ -2,9 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { computeEndHHMM, LONG_ENTRY_MIN, resolveTypedName } from '../lib/rundownPure';
 import { isDuplicateOf, parseRundownTable } from '../lib/rundownImport';
 import { TEMPLATE_SECTIONS, buildTemplate } from '../lib/rundownTemplate';
+import { TABLE_FILE_ACCEPT, readTableFile } from '../lib/tableFile';
 
-const MAX_TEXT_BYTES = 1024 * 1024;
-const MAX_XLSX_BYTES = 5 * 1024 * 1024;
 const EMPTY = { drafts: [], errors: [], estimatedEnds: 0, ignoredColumns: [] };
 
 /**
@@ -82,46 +81,21 @@ export function RundownBulkTools({
 
   // An Excel sheet becomes the same text a copy and paste would give,
   // so both routes share one parser, one preview and one undo.
-  const readWorkbook = async (file) => {
-    const { readXlsx, rowsToTsv } = await import('../lib/xlsxRead');
-    const sheets = readXlsx(new Uint8Array(await file.arrayBuffer()))
-      .filter((s) => s.rows.some((r) => r.some(Boolean)))
-      .map((s) => ({ name: s.name, text: rowsToTsv(s.rows) }));
-    if (sheets.length === 0) {
-      setFileError('呢個 Excel 檔冇內容。');
-      return;
-    }
-    // Open on the sheet that reads best as a rundown.
-    const score = sheets.map((s) => parse(s.text).drafts.length);
-    const at = score.indexOf(Math.max(...score));
-    setWorkbook({ file: file.name, sheets, at });
-    setText(sheets[at].text);
-  };
-
   const readFile = async (file) => {
     setFileError('');
     if (!file) return;
     setWorkbook(null);
     setText('');
-    const isXlsx = /\.xls[xm]$/i.test(file.name);
-    if (!isXlsx && /\.(xls|xlsb|numbers|ods)$/i.test(file.name)) {
-      setFileError('未支援呢種檔案。請另存做 .xlsx 或 CSV，或者直接複製貼上。');
+    const read = await readTableFile(file);
+    if (read.error) {
+      setFileError(read.error);
       return;
     }
-    if (file.size > (isXlsx ? MAX_XLSX_BYTES : MAX_TEXT_BYTES)) {
-      setFileError(`檔案太大（上限 ${isXlsx ? 5 : 1} MB）。`);
-      return;
-    }
-    try {
-      if (isXlsx) await readWorkbook(file);
-      else setText(await file.text());
-    } catch {
-      setFileError(
-        isXlsx
-          ? '讀唔到呢個 Excel 檔（可能有密碼或者損壞）。請試下複製貼上。'
-          : '讀唔到呢個檔案，請試下複製貼上。',
-      );
-    }
+    // Open on the sheet that reads best as a rundown.
+    const score = read.sheets.map((s) => parse(s.text).drafts.length);
+    const at = score.indexOf(Math.max(...score));
+    if (read.isWorkbook) setWorkbook({ file: file.name, sheets: read.sheets, at });
+    setText(read.sheets[at].text);
   };
 
   const tabCls = (on) =>
@@ -198,7 +172,7 @@ export function RundownBulkTools({
               <input
                 type="file"
                 aria-label="揀 Excel 或 CSV 檔"
-                accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+                accept={TABLE_FILE_ACCEPT}
                 onChange={(e) => {
                   readFile(e.target.files?.[0]);
                   e.target.value = '';
