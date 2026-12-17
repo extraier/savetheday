@@ -34,12 +34,13 @@ import { evaluatePassword, PASSWORD_RULES } from '../lib/passwordValidation';
 import { readUiLang, writeUiLang } from '../lib/uiLang';
 import { authErrorMessage, withAuthTimeout } from '../lib/authErrorMessage';
 import { stashVendorSignupName } from '../lib/vendorOnboarding';
+import { isAndroidApp } from '../lib/nativeShell';
 
 const STRINGS = {
   zh: {
     badge: '我是商戶',
     title: '加入 Save The Day 商戶指南',
-    tagline: '加入 Save The Day 商戶指南，5 分鐘填表，立即收到全港新人查詢。',
+    tagline: '加入 Save The Day 商戶指南，填好 5 個步驟，審批通過後新人就可以搵到你。',
     claimLine: '你正在認領商戶',
     nameLabel: '商戶名稱 / 工作室名',
     namePlaceholder: '例：ABC Wedding Studio',
@@ -50,6 +51,7 @@ const STRINGS = {
     confirmNoMatch: '✗ 唔一致',
     googleCta: '使用 Google 帳號註冊',
     submitCta: '建立商戶帳號並繼續',
+    guideLink: '睇下點樣開專頁同收費',
     backLink: '← 我係新人，返回登入',
     busy: '處理中...',
     errEmpty: '請填寫商戶名稱、電郵同密碼',
@@ -76,6 +78,7 @@ const STRINGS = {
     confirmNoMatch: '✗ No match',
     googleCta: 'Sign up with Google',
     submitCta: 'Create vendor account & continue',
+    guideLink: 'How it works and pricing (Chinese)',
     backLink: "← I'm a couple — back to sign in",
     busy: 'Working...',
     errEmpty: 'Please fill in your business name, email and password',
@@ -233,6 +236,17 @@ export function VendorSignupCard({ onGoogleLogin, onEmailRegister, onBack, invit
           <Briefcase className="w-14 h-14 text-emerald-600 mx-auto mb-4" />
           <h1 className="text-2xl font-black text-slate-800 mb-2">{t.title}</h1>
           <p className="text-slate-500 mb-6 text-sm leading-relaxed">{t.tagline}</p>
+          {/* Google Play: the guide shows prices, so the Android app does not link to it. */}
+          {!isAndroidApp() && (
+            <p className="-mt-4 mb-4">
+              <a
+                href="/for-vendors"
+                className="inline-flex items-center min-h-[44px] text-sm font-bold text-emerald-700 underline underline-offset-4"
+              >
+                {t.guideLink}
+              </a>
+            </p>
+          )}
           {inviteSlug ? (
             <p className="mb-6 text-sm font-bold text-emerald-800" data-testid="vendor-invite-slug">
               {t.claimLine}：{inviteSlug}
