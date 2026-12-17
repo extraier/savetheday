@@ -1328,6 +1328,28 @@ describe.skipIf(skipEmulator)('firestore.rules — helper pendingInvites and cou
     await assertFails(getDoc(doc(stranger!, 'proposals', 'p-1')));
     await assertFails(getDocs(collection(stranger!, 'proposals')));
   });
+
+  it('merchant plans: own plan is read-only, and 基本版 cannot send quotes', async () => {
+    await env!.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'vendorPlans', 'vendor-free'), { tier: 'free' });
+      await setDoc(doc(db, 'vendors', 'vendor-free'), { planTier: 'free' });
+      await setDoc(doc(db, 'vendors', 'vendor-pro'), { planTier: 'pro' });
+      await setDoc(doc(db, 'vendors', 'vendor-none'), { name: 'x' });
+    });
+    const free = await asUser('vendor-free');
+    await assertSucceeds(getDoc(doc(free!, 'vendorPlans', 'vendor-free')));
+    await assertFails(setDoc(doc(free!, 'vendorPlans', 'vendor-free'), { tier: 'premium' }));
+    await assertFails(setDoc(doc(free!, 'artifacts/savetheday-production/platform/vendorPlans'), { open: false }));
+    const pro = await asUser('vendor-pro');
+    await assertFails(getDoc(doc(pro!, 'vendorPlans', 'vendor-free')));
+    const quote = (db: any, uid: string) =>
+      setDoc(doc(db, 'proposals', `q-${uid}`), { vendorUid: uid, coupleUid: 'couple-1' });
+    await assertFails(quote(free!, 'vendor-free'));
+    await assertSucceeds(quote(pro!, 'vendor-pro'));
+    const none = await asUser('vendor-none');
+    await assertSucceeds(quote(none!, 'vendor-none'));
+  });
 });
 
 describe.skipIf(skipEmulator)('firestore.rules — gift amounts, quota fields, meta', () => {

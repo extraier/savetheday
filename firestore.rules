@@ -559,6 +559,13 @@ match /{path=**}/events/{eventId} {
       return isActiveHelper(ownerUid, eventId) && hasAnyHelperViewPerm(ownerUid, eventId);
     }
 
+    // 基本版 merchants cannot send quotes. planTier is only set while
+    // merchant plans are switched on; without it there is no limit.
+    function vendorPlanAllowsQuotes(uid) {
+      return !exists(/databases/$(database)/documents/vendors/$(uid))
+        || get(/databases/$(database)/documents/vendors/$(uid)).data.get('planTier', '') != 'free';
+    }
+
     match /artifacts/{appId} {
 
       // 2026-08-07 — Platform-wide payment settings. Single doc at
@@ -578,6 +585,12 @@ match /{path=**}/events/{eventId} {
         // 200-line allow expression for fields that won't change
         // often is more brittle than the simple isAdmin() gate.
         allow write: if isAdmin();
+      }
+
+      // Merchant plans on/off. Changed only through adminVendorPlan.
+      match /platform/vendorPlans {
+        allow read: if isSignedIn();
+        allow write: if false;
       }
 
       // 2026-07-03 — admin-managed invitation template catalog.
@@ -2184,7 +2197,8 @@ match /{path=**}/events/{eventId} {
         allow create: if isSignedIn()
           && request.resource.data.keys().hasAll(['vendorUid', 'coupleUid'])
           && request.resource.data.vendorUid == request.auth.uid
-          && request.resource.data.coupleUid is string;
+          && request.resource.data.coupleUid is string
+          && vendorPlanAllowsQuotes(request.auth.uid);
         allow update: if isSignedIn()
           && isThreadParty(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys()
@@ -2628,7 +2642,8 @@ match /{path=**}/events/{eventId} {
       allow create: if isSignedIn()
         && request.resource.data.keys().hasAll(['vendorUid', 'coupleUid'])
         && request.resource.data.vendorUid == request.auth.uid
-        && request.resource.data.coupleUid is string;
+        && request.resource.data.coupleUid is string
+        && vendorPlanAllowsQuotes(request.auth.uid);
       allow update: if isSignedIn()
         && isThreadParty(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -2676,6 +2691,13 @@ match /{path=**}/events/{eventId} {
     // only by the callable (Admin SDK); clients never touch it.
     match /vendorStatsCache/{vendorUid} {
       allow read, write: if false;
+    }
+
+    // Merchant plan dates and payments. Written only by adminVendorPlan
+    // and the daily sweep (Admin SDK).
+    match /vendorPlans/{vendorUid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == vendorUid);
+      allow write: if false;
     }
 
     // Mailgun inbound mail. Written only by the inboundEmail function

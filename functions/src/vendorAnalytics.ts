@@ -37,6 +37,8 @@
 
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { defineSecret } from 'firebase-functions/params';
+import { syncVendorPlans } from './vendorPlan';
 import {
   getFirestore,
   FieldValue,
@@ -44,6 +46,8 @@ import {
 } from 'firebase-admin/firestore';
 
 const db = getFirestore();
+const SMTP_URL = defineSecret('SMTP_URL');
+const SMTP_FROM = defineSecret('SMTP_FROM');
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SEVEN_DAY_MS = 7 * ONE_DAY_MS;
@@ -135,9 +139,18 @@ export const dailyVendorAnalyticsSweep = onSchedule(
     schedule: '17 2 * * *',
     timeZone: 'Asia/Hong_Kong',
     region: 'us-central1',
+    timeoutSeconds: 540,
+    secrets: [SMTP_URL, SMTP_FROM],
   },
   async () => {
     const now = Date.now();
+    // Plans first: this decides what couples see today.
+    try {
+      const synced = await syncVendorPlans(now, { smtpUrl: SMTP_URL.value(), from: SMTP_FROM.value() });
+      console.log('[dailyVendorAnalyticsSweep] plans synced', synced);
+    } catch (e) {
+      console.error('[dailyVendorAnalyticsSweep] plan sync failed', (e as Error).message);
+    }
     const vendors = await db.collection('vendors').select('name').get();
     let updated = 0;
     for (const v of vendors.docs) {

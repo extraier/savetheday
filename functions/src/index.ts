@@ -1022,6 +1022,7 @@ export * from './ratings';
 // loading every /vendorImageViews row.
 export * from './vendorAnalytics';
 export * from './vendorStats';
+export { adminVendorPlan } from './vendorPlan';
 export { onStorageUsageWritten } from './storageUsageAlert';
 export { onTaskStatusForCouple, onTaskCommentForCouple } from './taskActivityAlert';
 export * from './cron/archiveJob';
@@ -1460,6 +1461,8 @@ export const admin_listVendors = onCall({ cors: true, region: "us-central1" }, a
         // 2026-07-20 — vendor activation flow: surfaced to admin UI so
         // each row can render a status pill + activation buttons.
         signupStatus: typeof data.signupStatus === 'string' ? data.signupStatus : 'uninvited',
+        ownerUid: typeof data.ownerUid === 'string' ? data.ownerUid : null,
+        planTier: typeof data.planTier === 'string' ? data.planTier : null,
         invitationExpiresAt: data.invitationExpiresAt || null,
         claimedByUid: typeof data.claimedByUid === 'string' ? data.claimedByUid : null,
         claimedAt: data.claimedAt || null,

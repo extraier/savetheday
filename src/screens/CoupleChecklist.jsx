@@ -421,6 +421,9 @@ export function CoupleChecklist({
       matched = vendors.filter((v) => v.category === activeCategory);
     }
 
+    // Smart match is part of Pro; 基本版 merchants stay in the directory.
+    matched = matched.filter((v) => v.planTier !== 'free');
+
     // Stable per-vendor helpers so the comparator stays readable.
     const venueMatchScore = (v) =>
       activeVenue && v.tags.some((tag) => activeVenue.includes(tag) || tag.includes(activeVenue))
