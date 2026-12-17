@@ -95,6 +95,8 @@ describe('people', () => {
     expect(resolveTypedName(' carmen ', [carmen], owners).id).toBe('h1');
     expect(resolveTypedName('春嬌', [carmen], owners).id).toBe('owner-girl');
     expect(resolveTypedName('MC', [carmen], owners).uid).toBe('');
+    expect(resolveTypedName('新郎', [carmen], owners).id).toBe('owner-boy');
+    expect(resolveTypedName('新郎', [carmen]).id).toBe('name-新郎');
   });
   it('never guesses between two helpers with the same name', () => {
     const two = [carmen, { ...carmen, id: 'h2', email: 'b2@example.com' }];

@@ -130,6 +130,55 @@ const HEADERS: [Col, RegExp][] = [
   ['cue', /^(音樂|歌|歌曲|cue|音樂 ?\/ ?cue|音樂cue)$|^music( cue)?$/i],
 ];
 
+const isTimeHeading = (c: string) => HEADERS[1][1].test(c);
+const FLOATING_TIME = /^(隨時|全日|全程|彈性|待定|tbc|any ?time)$/i;
+
+/** Join texts line by line, dropping lines already there. */
+function joinLines(a: string | undefined, b: string): string {
+  const lines = (a || '').split('\n').filter(Boolean);
+  b.split('\n').forEach((l) => {
+    if (l.trim() && !lines.includes(l)) lines.push(l);
+  });
+  return lines.join('\n');
+}
+
+type Block = {
+  cols: Map<Col, number>;
+  /** A role's task column, and the 負責人 column right of it, if any. */
+  roles: { col: number; role: string; whoCol?: number }[];
+};
+
+/**
+ * A sheet can hold several tables side by side (早上 | 晚上). Each 時間
+ * heading starts a new one, so evening tasks never land on morning times.
+ */
+function readHeader(head: string[], known: Set<string>, ignored: string[]): Block[] {
+  const blocks: Block[] = [];
+  let block: Block = { cols: new Map(), roles: [] };
+  head.forEach((c, i) => {
+    if (!c) return;
+    if (isTimeHeading(c) && block.cols.has('time')) {
+      blocks.push(block);
+      block = { cols: new Map(), roles: [] };
+    }
+    const hit = HEADERS.find(([, re]) => re.test(c))?.[0];
+    const left = block.roles[block.roles.length - 1];
+    if (hit === 'people' && left?.col === i - 1) left.whoCol = i;
+    else if (hit && !block.cols.has(hit)) block.cols.set(hit, i);
+    else if (!hit && known.has(nameKey(c))) block.roles.push({ col: i, role: c });
+    else ignored.push(c);
+  });
+  blocks.push(block);
+  // Some sheets leave the heading over the main column blank.
+  blocks.forEach((b) => {
+    const right = (b.cols.get('time') ?? -1) + 1;
+    if (!b.cols.has('title') && b.roles.length === 0 && right > 0 && !head[right]) {
+      b.cols.set('title', right);
+    }
+  });
+  return blocks;
+}
+
 export function parseRundownTable(
   input: string,
   opts: { knownNames?: string[]; resolve?: (name: string) => Assignee } = {},
@@ -139,132 +188,168 @@ export function parseRundownTable(
   const table = splitTable(input);
   const errors: ImportResult['errors'] = [];
 
-  const cols = new Map<number, Col>();
-  const roleCols = new Map<number, string>();
   const ignoredColumns: string[] = [];
   let first = table.findIndex((r) => r.some(Boolean));
   if (first < 0) return { drafts: [], errors: [], estimatedEnds: 0, ignoredColumns };
   const isHeader = (r: string[]) =>
     r.filter(Boolean).length > 1 &&
-    r.some((c) => HEADERS[1][1].test(c)) &&
+    r.some((c) => isTimeHeading(c)) &&
     !r.some((c) => parseTimeCell(c) !== null);
   // Sheets often open with a title and a few lines above the header.
   const headerAt = table.slice(first, first + 10).findIndex(isHeader);
   if (headerAt > 0) first += headerAt;
-  // A header has a recognised time column and no actual time in it.
-  const head = table[first];
+  const blocks: Block[] = [];
   if (headerAt >= 0) {
-    head.forEach((c, i) => {
-      const hit = HEADERS.find(([name, re]) => re.test(c) && ![...cols.values()].includes(name));
-      if (hit) cols.set(i, hit[0]);
-      else if (c && known.has(nameKey(c))) roleCols.set(i, c);
-      else if (c) ignoredColumns.push(c);
-    });
+    blocks.push(...readHeader(table[first], known, ignoredColumns));
     first += 1;
   } else {
-    (['time', 'title', 'people', 'notes'] as Col[]).forEach((c, i) => cols.set(i, c));
+    blocks.push({
+      cols: new Map([['time', 0], ['title', 1], ['people', 2], ['notes', 3]]),
+      roles: [],
+    });
   }
 
-  type Raw = { draft: RundownDraft; end?: string };
+  // `section` keeps parallel parts of a sheet (男家 / 女家) from
+  // cutting each other's estimated end times short.
+  type Raw = { draft: RundownDraft; end?: string; section: number };
   const raws: Raw[] = [];
-  let lastTime: { start: string; end?: string } | null = null;
+  let section = 0;
+  let full = false;
 
-  for (let r = first; r < table.length; r++) {
-    const cells = table[r];
-    if (!cells.some(Boolean)) continue;
-    if (raws.length >= MAX_IMPORT_ROWS) {
-      errors.push({ line: r + 1, reason: `一次最多匯入 ${MAX_IMPORT_ROWS} 項，之後嘅行冇讀取` });
-      break;
-    }
-    const get = (c: Col) => {
-      for (const [i, name] of cols) if (name === c) return cells[i] || '';
-      return '';
-    };
-    const timeCell = get('time');
-    let time: { start: string; end?: string } | null = lastTime;
-    if (timeCell) {
-      time = parseTimeCell(timeCell);
-      if (!time) {
-        errors.push({ line: r + 1, reason: `睇唔明時間「${timeCell.slice(0, 20)}」` });
-        continue;
+  blocks.forEach((block) => {
+    section += 1;
+    let lastTime: { start: string; end?: string } | null = null;
+    let sectionPlace = '';
+    let previous: RundownDraft | null = null;
+    const used = [...block.cols.values(), ...block.roles.flatMap((r) => [r.col, r.whoCol ?? r.col])];
+
+    for (let r = first; r < table.length && !full; r++) {
+      const cells = table[r];
+      const get = (c: Col) => {
+        const at = block.cols.get(c);
+        return at === undefined ? '' : cells[at] || '';
+      };
+      if (!used.some((i) => cells[i])) continue;
+      if (raws.length >= MAX_IMPORT_ROWS) {
+        errors.push({ line: r + 1, reason: `一次最多匯入 ${MAX_IMPORT_ROWS} 項，之後嘅行冇讀取` });
+        full = true;
+        break;
       }
-      const endCell = get('end');
-      if (endCell) {
-        const end = parseClock(endCell);
-        if (!end) {
-          errors.push({ line: r + 1, reason: `睇唔明結束時間「${endCell.slice(0, 20)}」` });
+      const timeCell = get('time');
+      let time: { start: string; end?: string } | null = lastTime;
+      let anyTime = '';
+      if (timeCell) {
+        time = parseTimeCell(timeCell);
+        // A label on its own line (「女家」, 「往男家」) heads a section.
+        if (!time && used.every((i) => i === block.cols.get('time') || !cells[i])) {
+          section += 1;
+          sectionPlace = timeCell.length <= 12 ? timeCell.replace(/^往/, '') : '';
+          lastTime = null;
+          previous = null;
           continue;
         }
-        time = { start: time.start, end };
+        if (!time && lastTime && FLOATING_TIME.test(timeCell)) {
+          time = lastTime;
+          anyTime = `時間：${timeCell}`;
+        }
+        if (!time) {
+          errors.push({ line: r + 1, reason: `睇唔明時間「${timeCell.slice(0, 20)}」` });
+          continue;
+        }
+        const endCell = get('end');
+        if (endCell && !anyTime) {
+          const end = parseClock(endCell);
+          if (!end) {
+            errors.push({ line: r + 1, reason: `睇唔明結束時間「${endCell.slice(0, 20)}」` });
+            continue;
+          }
+          time = { start: time.start, end };
+        }
+        lastTime = time;
       }
-      lastTime = time;
-    }
-    // Merged time cells in a sheet paste as blanks: carry the row above.
-    if (!time) {
-      errors.push({ line: r + 1, reason: '冇時間' });
-      continue;
-    }
-    const [title, ...titleRest] = get('title').split('\n').map((s) => s.trim()).filter(Boolean);
-    const notes = [...titleRest, get('notes')].filter(Boolean).join('\n');
-    const people: Assignee[] = [];
-    const addPerson = (name: string, task?: string) => {
-      const p = resolve(name);
-      const at = people.find((x) => x.id === p.id);
-      if (at) {
-        if (task) at.task = at.task ? `${at.task}\n${task}` : task;
-      } else people.push(task ? { ...p, task } : p);
-    };
-    get('people')
-      .split(/[、,，/;；\n&＆+＋]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .forEach((n) => addPerson(n));
 
-    const push = (t: string, n: string, who: Assignee[]) => {
-      const location = get('location');
-      const cue = get('cue');
-      raws.push({
-        end: time?.end,
-        draft: {
-          startTime: (time as { start: string }).start,
+      const people: Assignee[] = [];
+      const addPerson = (list: Assignee[], name: string, task?: string) => {
+        const p = resolve(name);
+        const at = list.find((x) => x.id === p.id);
+        if (!at) list.push(task ? { ...p, task } : p);
+        else if (task) at.task = joinLines(at.task, task);
+      };
+      const splitNames = (v: string) =>
+        v.split(/[、,，/;；\n&＆+＋]/).map((x) => x.trim()).filter(Boolean);
+      const tasks = block.roles
+        .filter((x) => cells[x.col])
+        .map((x) => {
+          const who = splitNames((x.whoCol !== undefined && cells[x.whoCol]) || '');
+          return { names: who.length > 0 ? who : [x.role], text: cells[x.col] };
+        });
+      const [title, ...titleRest] = get('title').split('\n').map((x) => x.trim()).filter(Boolean);
+
+      // More tasks or notes under the row above: no title of their own,
+      // or a bullet line in the title column.
+      const bullet = /^[-–—•·]\s*\S/.test(title || '');
+      if ((!title || bullet) && !timeCell && previous && block.cols.has('title')) {
+        const into: RundownDraft = previous;
+        if (bullet) into.notes = joinLines(into.notes, get('title'));
+        tasks.forEach((t) => t.names.forEach((n) => addPerson(into.assignedHelpers, n, t.text)));
+        into.notes = joinLines(into.notes, get('notes'));
+        continue;
+      }
+      // Merged time cells in a sheet paste as blanks: carry the row above.
+      if (!time) {
+        errors.push({ line: r + 1, reason: '冇時間' });
+        continue;
+      }
+      const start = time.start;
+      const end = time.end;
+      const notes = [anyTime, ...titleRest, get('notes')].filter(Boolean).join('\n');
+      const push = (t: string, n: string, who: Assignee[]) => {
+        previous = {
+          startTime: start,
           durationMin: 30,
           title: t,
-          location,
+          location: get('location') || sectionPlace,
           notes: n,
-          cue,
+          cue: get('cue'),
           group: 'prep',
           assignedHelpers: who,
-        },
-      });
-    };
-    const tasks = [...roleCols].filter(([i]) => cells[i]);
-    if (title) {
-      tasks.forEach(([i, role]) => addPerson(role, cells[i]));
-      push(title, notes, people);
-    } else if (tasks.length > 0) {
-      tasks.forEach(([i, role]) => {
-        const [t, ...rest] = cells[i].split('\n').map((s) => s.trim()).filter(Boolean);
-        push(t, [...rest, notes].filter(Boolean).join('\n'), [resolve(role)]);
-      });
-    } else {
-      errors.push({ line: r + 1, reason: '冇流程標題' });
+        };
+        raws.push({ end, section, draft: previous });
+        // After setting off, the section's place no longer applies.
+        if (/^(出發|出門)/.test(t)) sectionPlace = '';
+      };
+      if (title) {
+        splitNames(get('people')).forEach((n) => addPerson(people, n));
+        tasks.forEach((t) => t.names.forEach((n) => addPerson(people, n, t.text)));
+        push(title, notes, people);
+      } else if (tasks.length > 0) {
+        tasks.forEach((t) => {
+          const [head, ...rest] = t.text.split('\n').map((x) => x.trim()).filter(Boolean);
+          const who: Assignee[] = [];
+          t.names.forEach((n) => addPerson(who, n));
+          push(head, [...rest, notes].filter(Boolean).join('\n'), who);
+        });
+      } else {
+        errors.push({ line: r + 1, reason: '冇流程標題' });
+      }
     }
-  }
+  });
 
   // No end given: run until the next later start, 5–60 minutes.
   let estimatedEnds = 0;
-  const starts = raws
-    .map((x) => parseHHMMToMinutes(x.draft.startTime) as number)
-    .sort((a, b) => a - b);
   const drafts: RundownDraft[] = [];
-  raws.forEach(({ draft, end }) => {
+  raws.forEach(({ draft, end, section: sec }) => {
     if (end && end !== draft.startTime) {
       draft.durationMin = computeMinutesBetween(draft.startTime, end);
     } else {
       estimatedEnds += 1;
       const at = parseHHMMToMinutes(draft.startTime) as number;
-      const next = starts.find((s) => s > at);
-      draft.durationMin = next === undefined ? 30 : Math.min(60, Math.max(5, next - at));
+      const later = raws
+        .filter((x) => x.section === sec)
+        .map((x) => parseHHMMToMinutes(x.draft.startTime) as number)
+        .filter((m) => m > at);
+      draft.durationMin =
+        later.length === 0 ? 30 : Math.min(60, Math.max(5, Math.min(...later) - at));
     }
     draft.group = inferGroup(draft.startTime, draft.title, drafts as unknown as RundownEntry[]);
     drafts.push(draft);
