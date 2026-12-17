@@ -43,13 +43,13 @@ export function RundownBulkTools({
 
   const result = useMemo(() => {
     if (panel === 'template') {
-      return { ...EMPTY, drafts: buildTemplate(sections) };
+      return { ...EMPTY, drafts: buildTemplate(sections, (n) => resolveTypedName(n, [], ownerNames)) };
     }
     if (panel === 'import' && text.trim()) {
       return parse(text);
     }
     return EMPTY;
-  }, [panel, sections, text, parse]);
+  }, [panel, sections, text, parse, ownerNames]);
 
   const fresh = result.drafts.filter((d) => !isDuplicateOf(d, entries));
   const skipped = result.drafts.length - fresh.length;

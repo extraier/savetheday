@@ -148,8 +148,8 @@ describe('大日流程 list and bulk tools', () => {
     click(/^加入 \d+ 項$/);
     expect(titles().length).toBeGreaterThan(40);
     type('按負責人篩選', 'mc');
-    expect(titles()).toContain('主持證婚儀式');
-    expect(titles()).not.toContain('迎賓帶位');
+    expect(titles()).toContain('證婚儀式');
+    expect(titles()).not.toContain('接待處開始運作');
     click('復原');
     expect(titles()).toEqual([]);
   });
