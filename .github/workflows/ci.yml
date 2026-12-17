@@ -232,26 +232,58 @@ jobs:
           echo "sa_path=$SA_PATH" >> "$GITHUB_OUTPUT"
           echo "has_sa=true" >> "$GITHUB_OUTPUT"
 
-      # 2026-08-15 — deploy rules + all functions. The CI
-      # step tolerates failures from individual functions
-      # (notably dailyVendorAnalyticsSweep, which needs
-      # cloudscheduler.jobs.update IAM that the deploy SA
-      # doesn't have — owner needs to grant the IAM to
-      # firebase-adminsdk-fbsvc@savetheday-2377a.iam.
-      # gserviceaccount.com). Other 60+ functions deploy
-      # cleanly and the job still reports green; the failing
-      # function gets a CI annotation that's visible on the
-      # Actions tab without breaking the badge.
-      - name: Deploy rules + functions
+      # Rules go first and on their own, and a failure fails the job.
+      # They used to share one command with the functions, so from #44
+      # a functions error silently stopped the rules being released too.
+      - name: Deploy Firestore rules
+        if: steps.sa.outputs.has_sa == 'true'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.sa.outputs.sa_path }}
+        run: |
+          firebase deploy \
+            --only firestore:rules \
+            --non-interactive \
+            --project savetheday-2377a
+
+      # Turning on `retry: true` for a function needs --force once. On
+      # the full deploy, --force would also delete any live function
+      # that is missing from source, so it is limited to the functions
+      # named here. Add a function to the list when it gains a retry.
+      - name: Deploy functions that newly retry
+        id: deploy_retry
         if: steps.sa.outputs.has_sa == 'true'
         continue-on-error: true
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.sa.outputs.sa_path }}
         run: |
           firebase deploy \
-            --only firestore:rules,firestore:indexes,functions \
+            --only functions:onTaskStatusForCouple,functions:onTaskCommentForCouple \
+            --force \
             --non-interactive \
             --project savetheday-2377a
+
+      # 2026-08-15 — all functions. Tolerates failures from individual
+      # functions (notably dailyVendorAnalyticsSweep, which needs
+      # cloudscheduler.jobs.update IAM that the deploy SA doesn't have —
+      # owner needs to grant the IAM to firebase-adminsdk-fbsvc@
+      # savetheday-2377a.iam.gserviceaccount.com).
+      - name: Deploy indexes + functions
+        id: deploy_functions
+        if: steps.sa.outputs.has_sa == 'true'
+        continue-on-error: true
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.sa.outputs.sa_path }}
+        run: |
+          firebase deploy \
+            --only firestore:indexes,functions \
+            --non-interactive \
+            --project savetheday-2377a
+
+      - name: Report functions deploy problems
+        if: steps.deploy_retry.outcome == 'failure' || steps.deploy_functions.outcome == 'failure'
+        run: |
+          echo "::warning title=Functions deploy incomplete::Some or all functions were not deployed. Open the deploy steps in this job."
+          echo "### ⚠️ Functions deploy incomplete" >> "$GITHUB_STEP_SUMMARY"
 
       # Hosting deploy is best-effort — same auth, but failing it
       # shouldn't block the run. Same gate.
