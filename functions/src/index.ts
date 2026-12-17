@@ -971,6 +971,7 @@ export * from './invitations';
 // and are unit-tested in ./test/guestExperience.pure.test.ts.
 export {
   publishGuestExperience,
+  saveRsvpSettings,
   getGuestPortalBootstrap,
   respondToRsvp,
   saveGuestMessage,

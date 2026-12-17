@@ -2768,10 +2768,13 @@ export default function App() {
   // useGuestExperience is the privacy-filtered shape.
   const { data: guestExperience, loading: guestExpLoading } =
     useGuestExperience({
-      enabled:
-        guest.isGuestMode && redeemStatus === 'ok' && !!guest.qOwner && !!guest.qEvent,
-      ownerUid: guest.qOwner,
-      eventId: guest.qEvent,
+      // The couple reads the same doc for its RSVP settings, on the
+      // guest list and in "preview as guest".
+      enabled: guest.isGuestMode
+        ? redeemStatus === 'ok' && !!guest.qOwner && !!guest.qEvent
+        : (userRole === 'owner' || userRole === 'guest_portal') && !!user?.uid && !!currentEvent?.id,
+      ownerUid: guest.isGuestMode ? guest.qOwner : dataOwnerUid,
+      eventId: guest.isGuestMode ? guest.qEvent : currentEvent?.id,
     });
 
   // 2026-08-23 — Manus P2b: fetch the BOUND guest via the
@@ -3751,6 +3754,19 @@ export default function App() {
     }
   };
 
+  // Real guest links only. The server finds the guest from the redeemed
+  // link, so the request never names one. Errors keep their code; the
+  // card turns it into text.
+  const handleSubmitRsvp = async (reply) => {
+    const result = await httpsCallable(functions, 'respondToRsvp')({
+      ownerUid: guest.qOwner,
+      eventId: guest.qEvent,
+      ...reply,
+    });
+    refetchGuestBootstrap();
+    return result.data;
+  };
+
   const handleSimulateReceptionScan = async (guestRow) => {
     if (!user || !guestRow) return;
     const ownerUid = resolveGuestDocOwner(guestRow);
@@ -4607,6 +4623,9 @@ export default function App() {
               : currentEvent?.address || null
           }
           onSaveGuestMessage={handleSaveGuestMessage}
+          rsvpConfig={guestExperience?.rsvp || null}
+          onSubmitRsvp={guest.isGuestMode ? handleSubmitRsvp : null}
+          rsvpPreview={!guest.isGuestMode}
           // 2026-07-18 — Owner preview-as-guest path now has an exit
           // handler. In real guest mode (URL ?o=&e=&g=&token=) we still
           // let the guest sign out via existing flow; in owner preview
@@ -5341,6 +5360,8 @@ export default function App() {
                       onCheckIn={handleSimulateReceptionScan}
                       onOpenInvitationEditor={() => setShowInvitationEditor(true)}
                       onEditGuest={setEditingGuest}
+                      rsvpConfig={guestExperience?.rsvp || null}
+                      onOpenRsvpSettings={() => setEventSettingsTarget(currentEvent)}
                     />
                   ) : (
                     // 2026-09-26 — V2 #3.5 / P13.5 follow-up.

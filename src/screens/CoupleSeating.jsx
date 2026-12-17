@@ -41,6 +41,7 @@
  * Permissions: CoupleSeating is owner/co-owner only. The helper
  * drag-drop variant is HelperSeatingEdit (Phase 2.2).
  */
+import { attendingHeads, rsvpSummary } from '../lib/rsvp';
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -2010,6 +2011,9 @@ function GuestPanel({
     [assignments],
   );
 
+  // Same counting as the guest list, so the two screens agree.
+  const rsvp = useMemo(() => rsvpSummary(guests).total, [guests]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return guests
@@ -2068,6 +2072,13 @@ function GuestPanel({
         </label>
       </div>
 
+      {rsvp.replied > 0 && (
+        <p data-testid="seating-rsvp" style={{ margin: '0 0 8px', fontSize: 13, color: '#334155' }}>
+          <strong>RSVP 出席 {rsvp.heads} 位</strong>
+          {' '}· 未回覆 {rsvp.pending} 張邀請 · 未能出席 {rsvp.declined} 張
+        </p>
+      )}
+
       {filtered.length === 0 && (
         <p style={{ color: '#94A3B8', fontSize: 12, margin: 0 }}>
           {guests.length === 0 ? '尚未有賓客 — 喺「賓客名單」加入先' : '冇符合嘅賓客'}
@@ -2100,7 +2111,11 @@ function GuestPanel({
                 gap: 4,
               }}
             >
-              <span>{g.name || '(無名)'}</span>
+              <span style={g.rsvpStatus === 'declined' ? { textDecoration: 'line-through' } : undefined}>
+                {g.name || '(無名)'}
+              </span>
+              {g.rsvpStatus === 'attending' && <span>出席 {attendingHeads(g)} 位</span>}
+              {g.rsvpStatus === 'declined' && <span>未能出席</span>}
               {allergens.length > 0 && <span aria-label="過敏">⚠</span>}
               <button
                 type="button"

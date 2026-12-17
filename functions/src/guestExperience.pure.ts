@@ -209,7 +209,9 @@ export interface ProjectedScheduleSlot {
 
 export interface ProjectedRsvp {
   enabled: boolean;
-  deadlineAt: TimestampLike | null;
+  // Older drafts stored epoch milliseconds. Both shapes are kept as
+  // they are; read them through readRsvpDeadline.
+  deadlineAt: TimestampLike | number | null;
   allowPartySize: boolean;
   maxPartySize: number;
   mealOptions: string[];
@@ -271,6 +273,7 @@ const DEFAULT_ACCENT = '#D45478';
  */
 export function projectDraft(draft: DraftInput): PublicProjection | null {
   const rsvp = draft.rsvp || {};
+  const deadline = readRsvpDeadline(rsvp.deadlineAt);
 
   // RSVP meal options — trim each, drop empties, cap at 12.
   const mealOptions: string[] = Array.isArray(rsvp.mealOptions)
@@ -366,8 +369,14 @@ export function projectDraft(draft: DraftInput): PublicProjection | null {
     },
     hero,
     rsvp: {
-      enabled: rsvp.enabled === true,
-      deadlineAt: isTimestamp(rsvp.deadlineAt) ? rsvp.deadlineAt : null,
+      // A deadline nobody can read must not turn into "no deadline".
+      enabled: rsvp.enabled === true && deadline.state !== 'invalid',
+      deadlineAt:
+        deadline.state !== 'set'
+          ? null
+          : isTimestamp(rsvp.deadlineAt)
+            ? rsvp.deadlineAt
+            : deadline.ms,
       allowPartySize: rsvp.allowPartySize === true,
       maxPartySize: clampInt(rsvp.maxPartySize, 1, 10, 1),
       mealOptions,
@@ -483,6 +492,80 @@ export function validateLinkShape(
 // RSVP submission shape
 // ---------------------------------------------------------------------------
 
+export type RsvpDeadline =
+  | { state: 'none' }
+  | { state: 'invalid' }
+  | { state: 'set'; ms: number };
+
+/**
+ * Read a stored RSVP deadline. Accepts a Firestore Timestamp, a Date,
+ * epoch milliseconds, a plain { seconds } object, or a date string.
+ * A value that is present but unreadable is 'invalid', so callers can
+ * refuse the reply instead of skipping the check.
+ */
+export function readRsvpDeadline(value: unknown): RsvpDeadline {
+  if (value === null || value === undefined || value === '') return { state: 'none' };
+  let ms = readExpiresAtMillis(value);
+  if (!Number.isFinite(ms) && typeof value === 'object') {
+    const raw = value as { seconds?: unknown; _seconds?: unknown };
+    const seconds = raw.seconds ?? raw._seconds;
+    if (typeof seconds === 'number') ms = seconds * 1000;
+  }
+  if (!Number.isFinite(ms) && typeof value === 'string') {
+    const text = value.trim();
+    ms = /^\d+$/.test(text) ? Number(text) : hongKongDayEnd(text) ?? Date.parse(text);
+  }
+  return Number.isFinite(ms) ? { state: 'set', ms } : { state: 'invalid' };
+}
+
+/** Last millisecond of a YYYY-MM-DD day in Hong Kong, or null. */
+export function hongKongDayEnd(day: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const utc = new Date(`${day}T00:00:00Z`);
+  // Rejects days such as 2027-02-31, which Date would roll over.
+  if (Number.isNaN(utc.getTime()) || utc.toISOString().slice(0, 10) !== day) return null;
+  return Date.parse(`${day}T23:59:59.999+08:00`);
+}
+
+export const RSVP_MAX_PARTY = 10;
+
+export interface RsvpSettings {
+  enabled: boolean;
+  deadlineMs: number | null;
+  mealOptions: string[];
+  allowNote: boolean;
+}
+
+/**
+ * Validate the couple's RSVP settings form. Returns null when the
+ * deadline is not a real YYYY-MM-DD day.
+ */
+export function sanitizeRsvpSettings(input: {
+  enabled?: unknown;
+  deadlineDate?: unknown;
+  mealOptions?: unknown;
+  allowNote?: unknown;
+}): RsvpSettings | null {
+  const day = input.deadlineDate ?? '';
+  if (typeof day !== 'string') return null;
+  const deadlineMs = day.trim() ? hongKongDayEnd(day.trim()) : null;
+  if (day.trim() && deadlineMs === null) return null;
+  const meals = Array.isArray(input.mealOptions) ? input.mealOptions : [];
+  return {
+    enabled: input.enabled === true,
+    deadlineMs,
+    mealOptions: [...new Set(meals.map((meal) => cleanText(meal, 60)))]
+      .filter(Boolean)
+      .slice(0, 12),
+    allowNote: input.allowNote === true,
+  };
+}
+
+/** How many people this guest row was invited for. Missing means one. */
+export function readInvitedCount(headCount: unknown): number {
+  return clampInt(headCount, 1, RSVP_MAX_PARTY, 1);
+}
+
 export const RSVP_STATUSES = ['attending', 'declined'] as const;
 export type RsvpStatus = (typeof RSVP_STATUSES)[number];
 
@@ -509,16 +592,26 @@ export interface RsvpSanitized {
  */
 export function sanitizeRsvpRequest(
   req: RsvpRequestInput,
-  config: { allowPartySize: boolean; maxPartySize: number; allowNote: boolean },
+  config: {
+    allowPartySize: boolean;
+    maxPartySize: number;
+    allowNote: boolean;
+    invitedCount: number;
+  },
 ): RsvpSanitized | null {
   const status = cleanText(req.status, 20);
   if (!RSVP_STATUSES.includes(status as RsvpStatus)) return null;
   const typedStatus = status as RsvpStatus;
 
-  // partySize: only honored when allowPartySize is on; clamps to
-  // [1, maxPartySize]; defaults to 1.
+  // partySize: only honored when allowPartySize is on; clamps to what
+  // both the event and this guest's own invitation allow; defaults to 1.
   const partySize = config.allowPartySize
-    ? clampInt(req.partySize, 1, config.maxPartySize || 1, 1)
+    ? clampInt(
+        req.partySize,
+        1,
+        Math.min(config.maxPartySize || 1, config.invitedCount),
+        1,
+      )
     : 1;
 
   // mealChoice: plain string or null. The CF wrapper checks against
@@ -580,6 +673,7 @@ export interface BootstrapGuestDoc {
   guestId?: unknown;
   name?: unknown;
   tableNumber?: unknown;
+  headCount?: unknown;
   rsvpStatus?: unknown;
   rsvpPartySize?: unknown;
   rsvpMealChoice?: unknown;
@@ -599,6 +693,7 @@ export interface BootstrapGuest {
   guestId: string;
   name: string;
   tableNumber: string;
+  invitedCount: number;
   rsvpStatus: string;
   rsvpPartySize: number;
   rsvpMealChoice: string | null;
@@ -617,6 +712,7 @@ export function buildBootstrapGuest(
     guestId: cleanText(g.guestId, 80),
     name: cleanText(g.name, 120),
     tableNumber: cleanText(g.tableNumber, 40),
+    invitedCount: readInvitedCount(g.headCount),
     rsvpStatus: typeof g.rsvpStatus === 'string' ? g.rsvpStatus : 'pending',
     rsvpPartySize: Number.isInteger(g.rsvpPartySize)
       ? Number(g.rsvpPartySize)

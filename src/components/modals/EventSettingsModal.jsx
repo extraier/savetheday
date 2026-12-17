@@ -27,6 +27,7 @@ import { EventDateEditor } from '../EventDateEditor';
 // guestExperience/public projection. Pairs with the publishGuestExperience
 // Cloud Function deployed in P2a.
 import { GuestExperiencePublisher } from '../GuestExperiencePublisher';
+import { RsvpSettings } from '../RsvpSettings';
 import { ReceptionAllergySetting } from '../ReceptionAllergySetting';
 
 export function EventSettingsModal({
@@ -77,6 +78,12 @@ export function EventSettingsModal({
             onToast={onToast}
           />
         )}
+
+        <RsvpSettings
+          currentUser={currentUser}
+          eventId={currentEvent?.id}
+          onToast={onToast}
+        />
 
         {/* 2026-08-23 — Manus P2c: guest-experience publish trigger.
             One button writes the privacy-filtered public doc that

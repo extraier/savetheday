@@ -22,7 +22,7 @@
 // caller's own guestGifts/{guestDocId} record (rules: that guest only).
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
 
 import {
   OwnershipError,
@@ -32,6 +32,10 @@ import {
   validateLinkShape,
   sanitizeRsvpRequest,
   mealChoiceIsAllowed,
+  readInvitedCount,
+  readRsvpDeadline,
+  sanitizeRsvpSettings,
+  RSVP_MAX_PARTY,
   sanitizeGuestMessage,
   buildBootstrapGuest,
 } from './guestExperience.pure';
@@ -120,6 +124,61 @@ export const publishGuestExperience = onCall(
 );
 
 // ---------------------------------------------------------------------------
+// 1b. saveRsvpSettings — owner-side, RSVP on/off, deadline and options
+// ---------------------------------------------------------------------------
+//
+// Writes only the rsvp block, to the draft and the public projection
+// together. A later publishGuestExperience copies draft over public,
+// so both have to agree.
+
+export const saveRsvpSettings = onCall({ region: REGION }, async (req) => {
+  if (!req.auth?.uid) {
+    throw new HttpsError('unauthenticated', 'sign in required');
+  }
+  const ownerUid = String(req.data?.ownerUid ?? '').trim().slice(0, 128);
+  const eventId = String(req.data?.eventId ?? '').trim().slice(0, 128);
+  if (!ownerUid || !eventId) {
+    throw new HttpsError('invalid-argument', 'ownerUid and eventId required');
+  }
+  const settings = sanitizeRsvpSettings(req.data ?? {});
+  if (!settings) {
+    throw new HttpsError('invalid-argument', 'invalid RSVP deadline');
+  }
+
+  const eventSnap = await eventRef(ownerUid, eventId).get();
+  try {
+    assertOwnerOrCoOwner(eventSnap.data(), ownerUid, req.auth.uid);
+  } catch (err) {
+    if (err instanceof OwnershipError) {
+      throw new HttpsError(err.code, err.message);
+    }
+    throw err;
+  }
+
+  const rsvp = {
+    enabled: settings.enabled,
+    deadlineAt:
+      settings.deadlineMs === null
+        ? null
+        : Timestamp.fromMillis(settings.deadlineMs),
+    allowPartySize: true,
+    maxPartySize: RSVP_MAX_PARTY,
+    mealOptions: settings.mealOptions,
+    allowNote: settings.allowNote,
+  };
+  const batch = db.batch();
+  for (const id of ['draft', 'public'] as const) {
+    batch.set(
+      experienceRef(ownerUid, eventId, id),
+      { schemaVersion: 1, rsvp, rsvpUpdatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+  }
+  await batch.commit();
+  return { ok: true };
+});
+
+// ---------------------------------------------------------------------------
 // 2. getGuestPortalBootstrap — guest-side, minimal profile
 // ---------------------------------------------------------------------------
 
@@ -190,6 +249,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
   }
 
   let guestDocId: string;
+  let linkGuestId: string;
   try {
     const link = await linkRef(ownerUid, req.auth.uid).get();
     const verified = validateLinkShape(
@@ -199,6 +259,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
       req.auth.uid,
     );
     guestDocId = verified.guestDocId;
+    linkGuestId = verified.guestId;
   } catch (err) {
     if (err instanceof LinkInvalidError) {
       throw new HttpsError('permission-denied', err.message);
@@ -216,12 +277,19 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
   if (!config || config.enabled !== true) {
     throw new HttpsError('failed-precondition', 'RSVP is unavailable');
   }
-  if (
-    config.deadlineAt &&
-    typeof config.deadlineAt.toMillis === 'function' &&
-    config.deadlineAt.toMillis() < Date.now()
-  ) {
+  const deadline = readRsvpDeadline(config.deadlineAt);
+  if (deadline.state === 'invalid') {
+    throw new HttpsError('failed-precondition', 'RSVP is unavailable');
+  }
+  if (deadline.state === 'set' && deadline.ms < Date.now()) {
     throw new HttpsError('deadline-exceeded', 'RSVP deadline passed');
+  }
+
+  // The party size is capped by this guest's own invitation, so the
+  // row has to be read before the reply is accepted.
+  const guestSnap = await guestRef(ownerUid, eventId, guestDocId).get();
+  if (!guestSnap.exists || guestSnap.data()?.guestId !== linkGuestId) {
+    throw new HttpsError('not-found', 'guest record not found');
   }
 
   const sanitized = sanitizeRsvpRequest(
@@ -236,6 +304,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
       maxPartySize:
         typeof config.maxPartySize === 'number' ? config.maxPartySize : 1,
       allowNote: config.allowNote === true,
+      invitedCount: readInvitedCount(guestSnap.data()?.headCount),
     },
   );
   if (!sanitized) {
@@ -251,17 +320,20 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
     throw new HttpsError('invalid-argument', 'invalid meal choice');
   }
 
-  await guestRef(ownerUid, eventId, guestDocId).set(
-    {
-      rsvpStatus: sanitized.status,
-      rsvpPartySize: sanitized.partySize,
-      rsvpMealChoice: sanitized.mealChoice,
-      rsvpNote: sanitized.note,
-      rsvpUpdatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  );
-  return { ok: true };
+  // update, not a merging set: a guest deleted a moment ago must not
+  // come back as a row that only holds an RSVP.
+  await guestRef(ownerUid, eventId, guestDocId).update({
+    rsvpStatus: sanitized.status,
+    rsvpPartySize: sanitized.partySize,
+    rsvpMealChoice: sanitized.mealChoice,
+    rsvpNote: sanitized.note,
+    rsvpUpdatedAt: FieldValue.serverTimestamp(),
+  });
+  return {
+    ok: true,
+    status: sanitized.status,
+    partySize: sanitized.partySize,
+  };
 });
 
 // ---------------------------------------------------------------------------
