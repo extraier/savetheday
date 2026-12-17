@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { sanitizeGuestForHelper } from '../lib/helpers';
 import { rsvpInvitations } from '../lib/rsvp';
+import { GuestBulkImport } from '../components/GuestBulkImport';
 import { RsvpChip, RsvpDetail, RsvpSummary } from '../components/RsvpSummary';
 import {
   Users,
@@ -34,6 +35,8 @@ export function GuestList({
   onEditGuest,
   rsvpConfig = null,
   onOpenRsvpSettings,
+  onImportGuests,
+  onUndoImport,
 }) {
   const [rsvpFilter, setRsvpFilter] = useState('all');
   const [addMode, setAddMode] = useState('single'); // 'single' | 'family'
@@ -104,6 +107,10 @@ export function GuestList({
           onFilterChange={setRsvpFilter}
           onOpenSettings={userRole === 'owner' ? onOpenRsvpSettings : undefined}
         />
+      )}
+
+      {userRole === 'owner' && onImportGuests && (
+        <GuestBulkImport guests={guests} onAddMany={onImportGuests} onRemoveMany={onUndoImport} />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
