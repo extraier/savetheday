@@ -51,6 +51,7 @@
  */
 
 import * as sgMail from '@sendgrid/mail';
+import * as nodemailer from 'nodemailer';
 
 export interface SendgridAttachment {
   filename: string;
@@ -143,13 +144,91 @@ function formatSendgridError(err: unknown): string {
   return e.message ?? String(err);
 }
 
+/**
+ * A plain SMTP relay (e.g. Brevo: smtp://<login>:<smtp key>@smtp-relay.brevo.com:587).
+ * Used when SMTP_URL does not hold a SendGrid `SG.` key. The `@` in a login
+ * must be written as `%40`. Returns null for SendGrid URLs or bad input.
+ */
+export function smtpRelayUrl(smtpUrl: string | undefined): URL | null {
+  if (!smtpUrl) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(smtpUrl.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'smtps:' && parsed.protocol !== 'smtp:') return null;
+  if (!parsed.username || !parsed.password || !parsed.hostname) return null;
+  if (parsed.password.startsWith('SG.')) return null;
+  return parsed;
+}
+
+/**
+ * Map an SMTP reply code to the HTTP-style codes the callers already
+ * understand: 401 login refused, 429 try later, 400 this recipient or
+ * message refused, 403 any other permanent refusal.
+ */
+export function smtpStatusToHttp(responseCode: number | undefined, code?: string): number | undefined {
+  if (code === 'EAUTH') return 401;
+  if (responseCode === undefined) return undefined;
+  if ([530, 534, 535].includes(responseCode)) return 401;
+  if (responseCode >= 400 && responseCode < 500) return 429;
+  if ([550, 551, 552, 553].includes(responseCode)) return 400;
+  if (responseCode >= 500) return 403;
+  return undefined;
+}
+
+async function sendViaSmtpRelay(url: URL, input: SendViaSendgridInput): Promise<SendViaSendgridResult> {
+  const fromEmail = input.from.trim();
+  const fromName = (input.fromName ?? 'Save The Day').trim();
+  const transport = nodemailer.createTransport({
+    host: url.hostname,
+    port: url.port ? Number(url.port) : (url.protocol === 'smtps:' ? 465 : 587),
+    secure: url.protocol === 'smtps:',
+    auth: { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) },
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
+  });
+  try {
+    await transport.sendMail({
+      from: { name: fromName, address: fromEmail },
+      to: input.to,
+      subject: input.subject,
+      ...(input.html ? { html: input.html } : {}),
+      ...(input.text ? { text: input.text } : {}),
+      ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+      attachments: (input.attachments ?? []).map(a => ({
+        filename: a.filename,
+        content: a.content,
+        contentType: a.type,
+        ...(a.cid ? { cid: a.cid } : {}),
+        contentDisposition: a.disposition ?? 'attachment',
+      })),
+    });
+    return { ok: true, sent: true };
+  } catch (err) {
+    const e = err as { responseCode?: number; code?: string; message?: string; command?: string };
+    const statusCode = smtpStatusToHttp(e.responseCode, e.code);
+    // Without a server reply, the mail may have gone out only if the
+    // connection broke after the message was handed over.
+    const uncertain = statusCode === undefined && e.command === 'DATA';
+    const reply = e.responseCode ? `SMTP ${e.responseCode} ` : '';
+    return { ok: false, sent: false, error: `${reply}${e.message ?? String(err)}`.trim(), uncertain, statusCode };
+  } finally {
+    transport.close();
+  }
+}
+
 export async function sendViaSendgrid(input: SendViaSendgridInput): Promise<SendViaSendgridResult> {
+  const relay = smtpRelayUrl(input.smtpUrl);
+  if (relay) return sendViaSmtpRelay(relay, input);
   const apiKey = extractSendgridApiKey(input.smtpUrl);
   if (!apiKey) {
     return {
       ok: false,
       sent: false,
-      error: 'SMTP_URL secret missing or malformed; expected smtps://apikey:SG.<key>@<host>:465',
+      error: 'SMTP_URL secret missing or malformed; expected smtps://apikey:SG.<key>@<host>:465 or smtp://<login>:<key>@<host>:587',
     };
   }
 
