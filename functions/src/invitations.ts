@@ -822,7 +822,12 @@ export const verifyShareToken = onCall(
         // Patch older rows: missing guestDocId, or expiresAt stored as
         // epoch ms (rules compare that int to request.time and deny).
         const patch: Record<string, unknown> = {};
-        if (!data.guestDocId) patch.guestDocId = guestDocId;
+        // Older or hand-made rows can miss fields the guest screens check
+        // (validateLinkShape). This doc is keyed by the caller's uid, so
+        // these values are known; repair them instead of failing later.
+        if (data.guestDocId !== guestDocId) patch.guestDocId = guestDocId;
+        if (data.redeemedByUid !== authUid) patch.redeemedByUid = authUid;
+        if (data.ownerUid !== ownerUid) patch.ownerUid = ownerUid;
         // A newer link (a reminder, say) extends access on this device.
         const currentMs = readExpiresAtMillis(data.expiresAt);
         if (typeof data.expiresAt === 'number' || !(currentMs >= expiresAt)) {

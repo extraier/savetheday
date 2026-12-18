@@ -208,7 +208,7 @@ export const getGuestPortalBootstrap = onCall(
       guestDocId = verified.guestDocId;
     } catch (err) {
       if (err instanceof LinkInvalidError) {
-        throw new HttpsError('permission-denied', err.message);
+        throw new HttpsError('permission-denied', err.message, { reason: err.reason });
       }
       throw err;
     }
@@ -262,7 +262,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
     linkGuestId = verified.guestId;
   } catch (err) {
     if (err instanceof LinkInvalidError) {
-      throw new HttpsError('permission-denied', err.message);
+      throw new HttpsError('permission-denied', err.message, { reason: err.reason });
     }
     throw err;
   }
@@ -362,7 +362,7 @@ export const saveGuestMessage = onCall({ region: REGION }, async (req) => {
     guestDocId = verified.guestDocId;
   } catch (err) {
     if (err instanceof LinkInvalidError) {
-      throw new HttpsError('permission-denied', err.message);
+      throw new HttpsError('permission-denied', err.message, { reason: err.reason });
     }
     throw err;
   }

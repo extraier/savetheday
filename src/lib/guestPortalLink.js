@@ -24,3 +24,16 @@ export function guestPortalLinkProblem(input) {
 
 export const GUEST_LINK_ERROR_MESSAGE =
   '這條嘉賓連結無法使用（可能已失效、過期或被撤銷）。請向新人索取新連結，或按下面再試一次。';
+
+/**
+ * The error text plus a short code for support: the failed check from
+ * getGuestPortalBootstrap (e.g. `device`, `expired`), or the callable
+ * error code from redemption (e.g. `already-exists`).
+ */
+export function guestLinkErrorText(error) {
+  const reason = error?.details?.reason;
+  const code = typeof reason === 'string' && reason
+    ? reason
+    : String(error?.code || '').replace(/^functions\//, '');
+  return code ? `${GUEST_LINK_ERROR_MESSAGE}（錯誤編號：${code}）` : GUEST_LINK_ERROR_MESSAGE;
+}
