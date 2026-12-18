@@ -62,7 +62,9 @@ export function captureVendorInvite({ search = '', hash = '' } = {}) {
     ? { slug, token, source }
     : null;
 
-  if (source === 'search' || searchParams.has('token') || searchParams.has('signup')) {
+  // Only a vendor sign-up link owns `token` here. A guest invitation link
+  // (?o=&e=&g=&token=) needs its token to redeem, so leave it alone.
+  if (source === 'search' || searchParams.has('signup')) {
     searchParams.delete('signup');
     searchParams.delete('venue');
     searchParams.delete('slug');
