@@ -7,6 +7,12 @@ import {
 } from './vendorInviteLink';
 
 describe('vendor invite capture', () => {
+  it('leaves a guest invitation link and its token alone', () => {
+    const captured = captureVendorInvite({ search: '?o=owner1&e=event1&g=guest1&token=abc.def' });
+    expect(captured.invite).toBeNull();
+    expect(captured.nextSearch).toBe('?o=owner1&e=event1&g=guest1&token=abc.def');
+  });
+
   it('accepts the official bare signup flag and strips the token', () => {
     const captured = captureVendorInvite({
       search: '?signup&venue=abc-studio&token=secret-token',

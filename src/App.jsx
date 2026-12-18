@@ -516,9 +516,11 @@ export default function App() {
   // and left #root empty.
 
   // Guest-mode URL params
-  const guest = parseGuestParams(
+  // Read once: later URL clean-ups must not take the token away from a
+  // guest link while it is being redeemed.
+  const [guest] = useState(() => parseGuestParams(
     typeof window !== 'undefined' ? window.location.search : '',
-  );
+  ));
 
   // 2026-08-05 — Stash URL-derived owner/event ids on window
   // SYNCHRONOUSLY (before any useEffect fires) so the
