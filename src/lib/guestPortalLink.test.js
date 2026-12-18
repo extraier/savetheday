@@ -41,3 +41,14 @@ describe('guestPortalLinkProblem', () => {
     })).toBeNull();
   });
 });
+
+describe('guestLinkErrorText', () => {
+  it('adds the failed check or callable code for support', async () => {
+    const { guestLinkErrorText, GUEST_LINK_ERROR_MESSAGE } = await import('./guestPortalLink');
+    expect(guestLinkErrorText(null)).toBe(GUEST_LINK_ERROR_MESSAGE);
+    expect(guestLinkErrorText({ code: 'functions/permission-denied', details: { reason: 'device' } }))
+      .toBe(`${GUEST_LINK_ERROR_MESSAGE}（錯誤編號：device）`);
+    expect(guestLinkErrorText({ code: 'functions/already-exists' }))
+      .toBe(`${GUEST_LINK_ERROR_MESSAGE}（錯誤編號：already-exists）`);
+  });
+});

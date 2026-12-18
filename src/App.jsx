@@ -67,7 +67,7 @@ import {
   getVendorCategoryLabel,
 } from './lib/config';
 import { parseGuestParams } from './lib/guestMode';
-import { GUEST_LINK_ERROR_MESSAGE, guestPortalLinkProblem } from './lib/guestPortalLink';
+import { guestLinkErrorText, guestPortalLinkProblem } from './lib/guestPortalLink';
 import { uploadPhotoToNas, STORAGE_QUOTA_EXCEEDED, STORAGE_FULL_MESSAGE } from './lib/uploadToNas';
 import { guestPhotoRejection } from './lib/guestPhotoFile';
 import { resolveGuestPhotoTarget } from './lib/guestPhotoTarget';
@@ -1182,6 +1182,7 @@ export default function App() {
   // guestLinks/{auth.uid} so subsequent Firestore reads pass
   // hasValidGuestLink() in firestore.rules.
   const [redeemStatus, setRedeemStatus] = useState('pending');
+  const [redeemError, setRedeemError] = useState(null);
   const [redeemAttempt, setRedeemAttempt] = useState(0);
   const retryGuestLink = useCallback(() => {
     setRedeemStatus('pending');
@@ -1220,6 +1221,7 @@ export default function App() {
       } catch (e) {
         console.error('[redeem] failed:', e);
         if (!cancelled) {
+          setRedeemError(e);
           setRedeemStatus('error');
           setActiveGuestPortal(null);
         }
@@ -4600,7 +4602,7 @@ export default function App() {
               bootstrapFailed: Boolean(guestBootstrapError),
               hasGuest: Boolean(activeGuestPortal),
             })
-              ? GUEST_LINK_ERROR_MESSAGE
+              ? guestLinkErrorText(redeemStatus === 'error' ? redeemError : guestBootstrapError)
               : null
           }
           onRetryLink={() => {

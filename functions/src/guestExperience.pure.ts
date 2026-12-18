@@ -438,9 +438,12 @@ export function readExpiresAtMillis(value: unknown): number {
  * Errors thrown by link validators. CF wrapper maps to HttpsError.
  */
 export class LinkInvalidError extends Error {
-  constructor(message: string) {
+  /** Which check failed, for support. Says nothing about the wedding. */
+  readonly reason: string;
+  constructor(message: string, reason = 'unknown') {
     super(message);
     this.name = 'LinkInvalidError';
+    this.reason = reason;
   }
 }
 
@@ -462,28 +465,28 @@ export function validateLinkShape(
   authUid: string,
   nowMs: number = Date.now(),
 ): { guestId: string; guestDocId: string } {
-  if (!link) throw new LinkInvalidError('guest link is not valid for this event');
+  if (!link) throw new LinkInvalidError('guest link is not valid for this event', 'missing');
   if (link.ownerUid !== ownerUid) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'owner');
   }
   if (link.eventId !== eventId) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'event');
   }
   if (link.redeemedByUid !== authUid) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'device');
   }
   if (typeof link.guestDocId !== 'string' || !link.guestDocId) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'guestDocId');
   }
   if (typeof link.guestId !== 'string' || !link.guestId) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'guestId');
   }
   if (link.revoked === true) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'revoked');
   }
   const expiresMs = readExpiresAtMillis(link.expiresAt);
   if (!Number.isFinite(expiresMs) || expiresMs <= nowMs) {
-    throw new LinkInvalidError('guest link is not valid for this event');
+    throw new LinkInvalidError('guest link is not valid for this event', 'expired');
   }
   return { guestId: link.guestId, guestDocId: link.guestDocId };
 }

@@ -332,6 +332,12 @@ describe('validateLinkShape', () => {
     expect(out.guestDocId).toBe(GUEST_DOC_ID);
   });
 
+  it('names the failed check for support', () => {
+    const reasonOf = (fn: () => unknown) => { try { fn(); } catch (e) { return (e as LinkInvalidError).reason; } return null; };
+    expect(reasonOf(() => validateLinkShape(null, OWNER, EVENT, GUEST_UID))).toBe('missing');
+    expect(reasonOf(() => validateLinkShape(makeLink(), OWNER, EVENT, 'someone-else'))).toBe('device');
+  });
+
   it('rejects missing link', () => {
     expect(() =>
       validateLinkShape(null, OWNER, EVENT, GUEST_UID),

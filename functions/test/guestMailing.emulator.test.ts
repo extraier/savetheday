@@ -162,6 +162,18 @@ describe.skipIf(!RUN)('one-click sending on the Firestore emulator', () => {
     expect(recipients.map((r: { guestDocId: string }) => r.guestDocId).sort()).toEqual(['a', 'p']);
   });
 
+  it('repairs an old link row on this device instead of failing later', async () => {
+    const { url } = await call('createGuestShareLink', { guestDocId: 'b' });
+    const token = new URL(url).searchParams.get('token');
+    const link = db.doc(`${base}/guestLinks/laptop`);
+    await link.set({
+      eventId, guestId: 'code-b', guestDocId: 'old-doc',
+      expiresAt: Timestamp.fromMillis(Date.now() + 60_000), revoked: false,
+    });
+    await fns.verifyShareToken.run({ auth: { uid: 'laptop' }, data: { token } });
+    expect((await link.get()).data()).toMatchObject({ ownerUid, guestDocId: 'b', redeemedByUid: 'laptop' });
+  });
+
   it('refuses anyone but the couple', async () => {
     for (const name of ['previewGuestEmails', 'sendGuestEmails', 'createGuestShareLink'] as const) {
       await expect(call(name, { kind: 'invitation', guestDocIds: ['a'], guestDocId: 'a' }, 'stranger'))
