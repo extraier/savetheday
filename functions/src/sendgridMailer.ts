@@ -178,6 +178,11 @@ export function smtpStatusToHttp(responseCode: number | undefined, code?: string
   return undefined;
 }
 
+/** True when SMTP_URL holds either a SendGrid key or an SMTP relay login. */
+export function isMailConfigured(smtpUrl: string | undefined): boolean {
+  return smtpRelayUrl(smtpUrl) !== null || extractSendgridApiKey(smtpUrl) !== null;
+}
+
 async function sendViaSmtpRelay(url: URL, input: SendViaSendgridInput): Promise<SendViaSendgridResult> {
   const fromEmail = input.from.trim();
   const fromName = (input.fromName ?? 'Save The Day').trim();

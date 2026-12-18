@@ -8,7 +8,7 @@ const { sendMail, close, createTransport, sgSend } = vi.hoisted(() => {
 vi.mock('nodemailer', () => ({ createTransport }));
 vi.mock('@sendgrid/mail', () => ({ setApiKey: vi.fn(), send: sgSend }));
 
-import { sendViaSendgrid, smtpRelayUrl, smtpStatusToHttp } from '../src/sendgridMailer';
+import { isMailConfigured, sendViaSendgrid, smtpRelayUrl, smtpStatusToHttp } from '../src/sendgridMailer';
 
 const RELAY = 'smtp://login123%40smtp-brevo.com:xsmtpsib-test@smtp-relay.brevo.com:587';
 const base = {
@@ -30,6 +30,16 @@ describe('smtpRelayUrl', () => {
     expect(smtpRelayUrl('https://x:y@host')).toBeNull();
     expect(smtpRelayUrl(undefined)).toBeNull();
     expect(smtpRelayUrl(RELAY + '\n')?.port).toBe('587');
+  });
+});
+
+describe('isMailConfigured', () => {
+  it('accepts a relay login or a SendGrid key, and nothing else', () => {
+    expect(isMailConfigured(RELAY)).toBe(true);
+    expect(isMailConfigured('smtps://apikey:SG.abc.def@smtp.sendgrid.net:465')).toBe(true);
+    expect(isMailConfigured('smtp://smtp-relay.brevo.com:587')).toBe(false);
+    expect(isMailConfigured('')).toBe(false);
+    expect(isMailConfigured(undefined)).toBe(false);
   });
 });
 

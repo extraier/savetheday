@@ -19,7 +19,7 @@ import {
 } from './guestMailing.pure';
 import { buildShareUrl, deliverInvitation, loadOwnerProfile, type DeliveryContext } from './invitations';
 import { mergeOverride } from './invitationEmail';
-import { extractSendgridApiKey } from './sendgridMailer';
+import { isMailConfigured } from './sendgridMailer';
 
 const db = getFirestore();
 const APP_ID = 'savetheday-production';
@@ -149,7 +149,7 @@ export const sendGuestEmails = onCall(
     const wedding = await loadWedding(req as Request);
     const smtpUrl = SMTP_URL.value();
     // Checked before anything is claimed, so a missing key costs nothing.
-    if (!extractSendgridApiKey(smtpUrl)) {
+    if (!isMailConfigured(smtpUrl)) {
       throw new HttpsError('failed-precondition', 'email is not configured');
     }
     const notice = await rsvpNotice(wedding, kind);
