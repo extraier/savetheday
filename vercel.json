@@ -6,6 +6,10 @@
       "destination": "/for-vendors/index.html"
     },
     {
+      "source": "/cake-cards",
+      "destination": "/cake-cards/index.html"
+    },
+    {
       "source": "/((?!assets/|.*\\..*).*)",
       "destination": "/index.html"
     }

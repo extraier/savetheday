@@ -1,0 +1,4 @@
+{
+  "note": "Only offers checked by hand on the brand's own page or shop. Each row needs brand, item, faceValueCents, priceCents, optional buy/free and tiers [{minPaid, priceCents}], source (https), verifiedOn and endsOn (YYYY-MM-DD, Hong Kong). Rows past endsOn are hidden automatically.",
+  "offers": []
+}

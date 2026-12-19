@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5b1a24">
+<title>餅卡計算機：買幾多張、實付幾錢、每張平均幾錢 | Save The Day</title>
+<meta name="description" content="輸入要派幾多張餅卡，即刻計到實付金額、買送後到手張數、總面值同每張平均價，最多比較 4 個品牌。免費，唔使登入。">
+<link rel="canonical" href="https://savetheday.io/cake-cards">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Save The Day">
+<meta property="og:title" content="餅卡計算機：買幾多張、實付幾錢">
+<meta property="og:description" content="計埋買送優惠，每張平均幾錢一眼睇晒，最多比較 4 個品牌。免費，唔使登入。">
+<meta property="og:url" content="https://savetheday.io/cake-cards">
+<meta property="og:image" content="https://savetheday.io/cake-cards/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_HK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/for-vendors/heading.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/cake-cards/style.css">
+<script type="module" src="/cake-cards/page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳去內容</a>
+<header class="top">
+  <nav class="bar" aria-label="頁首">
+    <a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="">Save The Day</a>
+    <a href="/">開始籌備婚禮</a>
+  </nav>
+  <div class="intro">
+    <h1>餅卡計算機</h1>
+    <p>輸入要派幾多張，即刻計到要買幾多張、送幾多張、實付幾錢，同埋每張平均幾錢。最多比較 4 個品牌。</p>
+  </div>
+</header>
+
+<main id="main">
+  <form class="need" id="need-form" novalidate>
+    <label for="need">要派幾多張餅卡？</label>
+    <div class="need-row">
+      <input id="need" name="need" type="number" inputmode="numeric" min="1" max="5000" step="1" value="60" aria-describedby="need-help need-error">
+      <span>張</span>
+    </div>
+    <p id="need-help" class="help">唔肯定？大約係男家或女家要派嘅親友戶數。</p>
+    <p id="need-error" class="error" role="alert" hidden>請輸入 1 至 5,000 之間嘅整數。</p>
+  </form>
+
+  <section aria-labelledby="offers-title">
+    <h2 id="offers-title">已核實優惠</h2>
+    <p class="help">每項都有來源、核實日期同截止日期；過咗截止日期會自動收起。揀最多 4 項比較。</p>
+    <div id="offers" class="offers" aria-live="polite"><p class="help">載入緊…</p></div>
+  </section>
+
+  <section aria-labelledby="own-title">
+    <h2 id="own-title">自己輸入價錢</h2>
+    <p class="help">喺餅舖或者報價單見到嘅價錢，可以自己加入一齊比較。你輸入嘅資料唔會傳出去，閂咗頁面就會清除。</p>
+    <div id="own" class="own"></div>
+    <button type="button" id="add-own" class="ghost">加一個品牌</button>
+  </section>
+
+  <section aria-labelledby="result-title" class="results">
+    <h2 id="result-title">計算結果</h2>
+    <div id="result" aria-live="polite"></div>
+    <p class="fine">只供參考，以商戶最新條款為準。價錢以港幣計，平均價四捨五入至仙。</p>
+  </section>
+</main>
+
+<footer>
+  <p>有錯漏或者見到新優惠？電郵 <a href="mailto:support@savetheday.io">support@savetheday.io</a></p>
+  <p><a href="/">Save The Day</a>：香港婚禮籌備工具</p>
+</footer>
+</body>
+</html>
