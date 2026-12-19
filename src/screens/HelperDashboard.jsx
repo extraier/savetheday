@@ -387,6 +387,7 @@ export function HelperDashboard({
               onManualCheckIn={onManualCheckIn}
               onUndoCheckIn={onUndoCheckIn}
               onAddWalkIn={onAddWalkIn}
+              canRecordGift={perms.canViewGiftAmount === true}
             />
           )}
           {activeTab === 'budget' && (

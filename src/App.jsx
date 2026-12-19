@@ -5663,6 +5663,7 @@ export default function App() {
                   onManualCheckIn={handleSimulateReceptionScan}
                   onUndoCheckIn={handleUndoCheckIn}
                   onAddWalkIn={handleAddWalkIn}
+                  canRecordGift={!helperPerms || helperPerms.canViewGiftAmount === true}
                 />
               </LazyScreen>
             )}

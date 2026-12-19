@@ -23,6 +23,8 @@ import { parseGuestQrToken } from '../lib/firestorePaths';
 import { playSuccessChime } from '../lib/successChime';
 import { alreadyCheckedInCopy } from '../lib/receptionCheckIn';
 import { shouldAutoOpenManualFallback } from '../lib/manualFallback';
+import { PHONE_SEARCH_MIN_DIGITS, findGuestIdsByPhone, phoneQueryDigits, recordCashGift } from '../lib/checkInDesk';
+import { CashGiftPanel, TableAttendancePanel } from '../components/reception/CheckInDeskPanels';
 import {
   ScanLine,
   Clock,
@@ -44,12 +46,18 @@ export function ReceptionScanner({
   onAddWalkIn,
   ownerUid: activeOwnerUid = null,
   eventId: activeEventId = null,
+  // Couple, or a helper the couple lets see gift amounts. The server
+  // checks the same permission before saving.
+  canRecordGift = false,
 }) {
   const videoRef = useRef(null);
   const scannerRef = useRef(null);
   const [scannerState, setScannerState] = useState('idle'); // idle | starting | active | error | denied
   const [scannerError, setScannerError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [phoneIds, setPhoneIds] = useState([]);
+  const [giftGuest, setGiftGuest] = useState(null); // { id, name } just checked in
+  const deskReady = Boolean(activeOwnerUid && activeEventId);
   const [searchOpen, setSearchOpen] = useState(false);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [walkInBusy, setWalkInBusy] = useState(false);
@@ -121,18 +129,35 @@ export function ReceptionScanner({
   }, [recentScans]);
 
   // ---- Search results (filter unattended first, then attended) ----
+  // Phone numbers are not on a helper's copy of the list, so digits are
+  // looked up on the server, which returns only matching guest ids.
+  useEffect(() => {
+    const digits = phoneQueryDigits(searchQuery);
+    if (!deskReady || digits.length < PHONE_SEARCH_MIN_DIGITS) {
+      setPhoneIds([]);
+      return undefined;
+    }
+    let live = true;
+    const timer = setTimeout(() => {
+      findGuestIdsByPhone({ ownerUid: activeOwnerUid, eventId: activeEventId, query: digits })
+        .then((ids) => { if (live) setPhoneIds(ids); })
+        .catch(() => { if (live) setPhoneIds([]); });
+    }, 300);
+    return () => { live = false; clearTimeout(timer); };
+  }, [searchQuery, deskReady, activeOwnerUid, activeEventId]);
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
-    return eventGuests
-      .filter((g) =>
-        (g.name || '').toLowerCase().includes(q) ||
-        (g.guestId || '').toLowerCase().includes(q) ||
-        (g.tableNumber || '').toLowerCase().includes(q) ||
-        (g.table || '').toLowerCase().includes(q),
-      )
-      .slice(0, 8);
-  }, [searchQuery, eventGuests]);
+    const byText = eventGuests.filter((g) =>
+      (g.name || '').toLowerCase().includes(q) ||
+      (g.guestId || '').toLowerCase().includes(q) ||
+      (g.tableNumber || '').toLowerCase().includes(q) ||
+      (g.table || '').toLowerCase().includes(q),
+    );
+    const byPhone = eventGuests.filter((g) => phoneIds.includes(g.id) && !byText.includes(g));
+    return [...byText, ...byPhone].slice(0, 8);
+  }, [searchQuery, eventGuests, phoneIds]);
 
   // ---- Manual fallback list (pending first, then by name) ----
   const manualGuestOptions = useMemo(
@@ -261,6 +286,7 @@ export function ReceptionScanner({
         return;
       }
       playSuccessChime({ context: audioContextRef.current });
+      if (canRecordGift && deskReady && guest.id) setGiftGuest({ id: guest.id, name: guest.name || guest.guestId });
       flashFeedback({
         kind: 'ok',
         name: guest.name || guest.guestId,
@@ -335,6 +361,16 @@ export function ReceptionScanner({
 
   return (
     <div className="max-w-md mx-auto mt-6 animate-in fade-in duration-300 pb-10">
+      {giftGuest && (
+        <CashGiftPanel
+          key={giftGuest.id}
+          guest={giftGuest}
+          onRecord={(guestId, amountCents) =>
+            recordCashGift({ ownerUid: activeOwnerUid, eventId: activeEventId, guestId, amountCents })}
+          onClose={() => setGiftGuest(null)}
+        />
+      )}
+
       {/* ---- Live counters ---- */}
       <div className="grid grid-cols-3 gap-3 mb-6">
         <CounterCard
@@ -357,6 +393,8 @@ export function ReceptionScanner({
           tone="amber"
         />
       </div>
+
+      <TableAttendancePanel guests={eventGuests} />
 
       {/* ---- Visual feedback overlay (auto-clears in 2.2s) ---- */}
       {feedback && (
@@ -570,7 +608,7 @@ export function ReceptionScanner({
                   onClick={() => setSearchOpen(true)}
                   className="w-full text-sm font-bold text-indigo-200 underline"
                 >
-                  以姓名、編號或桌號搜尋
+                  以姓名、電話、編號或桌號搜尋
                 </button>
               </div>
             )}
@@ -746,7 +784,7 @@ export function ReceptionScanner({
               <input
                 autoFocus
                 type="text"
-                placeholder="輸入姓名 / 賓客編號 / 桌號..."
+                placeholder="輸入姓名 / 電話 / 賓客編號 / 桌號..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full p-3 border border-slate-300 rounded-xl text-base outline-none focus:border-indigo-500"
