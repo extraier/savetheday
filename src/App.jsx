@@ -5405,8 +5405,6 @@ export default function App() {
                       guests={eventGuests}
                       userRole={userRole}
                       helperPerms={helperPerms}
-                      searchQuery={''}
-                      onSearchChange={() => {}}
                       newGuestForm={newGuestForm}
                       onNewGuestFormChange={setNewGuestForm}
                       onAddGuest={handleAddGuest}
