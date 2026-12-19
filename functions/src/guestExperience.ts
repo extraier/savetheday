@@ -39,6 +39,7 @@ import {
   LinkInvalidError,
   assertOwnerOrCoOwner,
   projectDraft,
+  withEventHero,
   validateLinkShape,
   sanitizeRsvpRequest,
   mealChoiceIsAllowed,
@@ -116,11 +117,13 @@ export const publishGuestExperience = onCall(
       );
     }
 
-    const projection = projectDraft(draftSnap.data() ?? {});
+    const projection = projectDraft(
+      withEventHero(draftSnap.data() ?? {}, eventSnap.data()),
+    );
     if (!projection) {
       throw new HttpsError(
         'failed-precondition',
-        'couple names and date label are required',
+        '請先喺婚禮設定填好婚禮名稱同日期',
       );
     }
 
