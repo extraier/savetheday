@@ -1870,3 +1870,4 @@ export {
 // inbound_messages with the Admin SDK. Clients cannot read those
 // collections; see firestore.rules.
 export { inboundEmail } from './inboundEmail';
+export { onSocialProofSubmitted, onPaymentReceiptSubmitted } from './adminAlerts';
