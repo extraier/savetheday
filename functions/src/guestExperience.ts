@@ -165,6 +165,7 @@ export const saveRsvpSettings = onCall({ region: REGION }, async (req) => {
     maxPartySize: RSVP_MAX_PARTY,
     mealOptions: settings.mealOptions,
     allowNote: settings.allowNote,
+    askCeremony: settings.askCeremony,
   };
   const batch = db.batch();
   for (const id of ['draft', 'public'] as const) {
@@ -298,6 +299,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
       partySize: req.data?.partySize,
       mealChoice: req.data?.mealChoice,
       note: req.data?.note,
+      ceremony: req.data?.ceremony,
     },
     {
       allowPartySize: config.allowPartySize === true,
@@ -305,6 +307,7 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
         typeof config.maxPartySize === 'number' ? config.maxPartySize : 1,
       allowNote: config.allowNote === true,
       invitedCount: readInvitedCount(guestSnap.data()?.headCount),
+      askCeremony: config.askCeremony === true,
     },
   );
   if (!sanitized) {
@@ -327,12 +330,14 @@ export const respondToRsvp = onCall({ region: REGION }, async (req) => {
     rsvpPartySize: sanitized.partySize,
     rsvpMealChoice: sanitized.mealChoice,
     rsvpNote: sanitized.note,
+    rsvpCeremonyStatus: sanitized.ceremony,
     rsvpUpdatedAt: FieldValue.serverTimestamp(),
   });
   return {
     ok: true,
     status: sanitized.status,
     partySize: sanitized.partySize,
+    ceremony: sanitized.ceremony,
   };
 });
 

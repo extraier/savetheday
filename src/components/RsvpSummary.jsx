@@ -1,5 +1,5 @@
 import { Settings } from 'lucide-react';
-import { rsvpDeadlineLabel, rsvpSummary } from '../lib/rsvp';
+import { rsvpDeadlineLabel, rsvpInvitations, rsvpSummary } from '../lib/rsvp';
 
 const CHIP = {
   attending: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -19,7 +19,8 @@ export function RsvpChip({ entry }) {
 
 /** Meal choice and note, shown to the couple under the guest's name. */
 export function RsvpDetail({ guest }) {
-  const parts = [guest.rsvpMealChoice, guest.rsvpNote].filter(Boolean);
+  const ceremony = { attending: '證婚：出席', declined: '證婚：唔出席' }[guest.rsvpCeremonyStatus];
+  const parts = [ceremony, guest.rsvpMealChoice, guest.rsvpNote].filter(Boolean);
   if (parts.length === 0) return null;
   return <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap break-words">{parts.join(' · ')}</p>;
 }
@@ -46,6 +47,9 @@ export function RsvpSummary({ guests, config, filter, onFilterChange, onOpenSett
     ['declined', `未能出席 ${total.declined}`],
   ];
   const deadline = rsvpDeadlineLabel(config?.deadlineAt);
+  const ceremonyYes = config?.askCeremony === true
+    ? rsvpInvitations(guests).filter((entry) => entry.guest.rsvpCeremonyStatus === 'attending').length
+    : null;
 
   return (
     <section className="mb-6 bg-white rounded-2xl border border-slate-200 p-4" data-testid="rsvp-summary" aria-label="RSVP 回覆統計">
@@ -58,6 +62,9 @@ export function RsvpSummary({ guests, config, filter, onFilterChange, onOpenSett
             {total.invitations} 張邀請，已回覆 {total.replied}，未回覆 {total.pending}
             {enabled ? (deadline ? ` · ${deadline} 截止` : '') : ' · 網上回覆已關閉'}
           </p>
+          {ceremonyYes !== null && (
+            <p className="text-sm text-slate-600">證婚／儀式出席 {ceremonyYes} 張邀請</p>
+          )}
         </div>
         {onOpenSettings && <SettingsButton onClick={onOpenSettings}>RSVP 設定</SettingsButton>}
       </div>

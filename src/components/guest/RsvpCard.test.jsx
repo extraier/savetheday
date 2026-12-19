@@ -13,6 +13,29 @@ const config = {
 const show = (props) => render(<PersonalGuestPortal guest={guest} rsvpConfig={config} {...props} />);
 const send = () => screen.getByRole('button', { name: '送出回覆' });
 
+describe('RSVP with the ceremony asked separately', () => {
+  it('needs both answers, sends the ceremony one and shows both', async () => {
+    const onSubmitRsvp = vi.fn().mockResolvedValue({ ok: true, partySize: 2, ceremony: 'attending' });
+    show({ rsvpConfig: { ...config, askCeremony: true }, onSubmitRsvp });
+    expect(screen.getByText('您會出席證婚／儀式嗎？')).toBeInTheDocument();
+    const [ceremonyYes, banquetYes] = screen.getAllByLabelText('會出席');
+    fireEvent.click(banquetYes);
+    expect(send()).toBeDisabled();
+    fireEvent.click(ceremonyYes);
+    fireEvent.click(screen.getByLabelText('中餐'));
+    fireEvent.click(send());
+    expect(await screen.findByText('婚宴：您會出席，共 2 位')).toBeInTheDocument();
+    expect(screen.getByText('證婚／儀式：會出席')).toBeInTheDocument();
+    expect(onSubmitRsvp).toHaveBeenCalledWith({ status: 'attending', partySize: 2, mealChoice: '中餐', note: '', ceremony: 'attending' });
+  });
+
+  it('does not ask about the ceremony unless the couple turned it on', () => {
+    show({ onSubmitRsvp: vi.fn() });
+    expect(screen.queryByText('您會出席證婚／儀式嗎？')).toBeNull();
+    expect(screen.getByText('您會出席嗎？')).toBeInTheDocument();
+  });
+});
+
 describe('RSVP in the guest portal', () => {
   it('sends a reply for two, then shows it and lets the guest change it', async () => {
     const onSubmitRsvp = vi.fn().mockResolvedValue({ ok: true, partySize: 2 });

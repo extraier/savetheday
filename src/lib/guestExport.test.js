@@ -24,15 +24,15 @@ describe('guest export', () => {
       rsvpStatus: 'attending', rsvpPartySize: 2, rsvpMealChoice: '素食', tableNumber: '3',
       inviteStatus: 'sent', linkOpenedAt: { seconds: 1 }, hasAttended: true, giftAmount: 50000,
     },
-    { name: '李小明', group: '同事', rsvpStatus: 'declined', rsvpMealChoice: '牛', inviteStatus: 'failed' },
+    { name: '李小明', group: '同事', rsvpStatus: 'declined', rsvpMealChoice: '牛', rsvpCeremonyStatus: 'attending', inviteStatus: 'failed' },
     { name: '即場', source: 'walk-in' },
   ];
 
   it('writes one row per invited guest, with labels and no gift amounts', () => {
     const rows = guestExportRows(guests);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toEqual(['陳美美', '91234567', 'a@example.com', '新娘朋友', 2, '出席', 2, '素食', '3', '已寄出', '是', '是']);
-    expect(rows[1]).toEqual(['李小明', '', '', '同事', 1, '唔出席', '', '', '', '寄唔到', '', '']);
+    expect(rows[0]).toEqual(['陳美美', '91234567', 'a@example.com', '新娘朋友', 2, '出席', 2, '素食', '', '3', '已寄出', '是', '是']);
+    expect(rows[1]).toEqual(['李小明', '', '', '同事', 1, '唔出席', '', '', '出席', '', '寄唔到', '', '']);
     expect(JSON.stringify(rows)).not.toContain('50000');
     expect(rows[0]).toHaveLength(GUEST_EXPORT_COLUMNS.length);
   });

@@ -5,7 +5,7 @@ import { useGuestExperience } from '../hooks/useGuestExperience';
 import { rsvpDeadlineDay } from '../lib/rsvp';
 import { DatePart, isoFromParts, partsFromIso } from './EventDateEditor';
 
-const EMPTY = { enabled: false, year: '', month: '', day: '', meals: '', allowNote: true };
+const EMPTY = { enabled: false, year: '', month: '', day: '', meals: '', allowNote: true, askCeremony: false };
 
 function fromConfig(rsvp) {
   if (!rsvp) return EMPTY;
@@ -14,6 +14,7 @@ function fromConfig(rsvp) {
     ...partsFromIso(rsvpDeadlineDay(rsvp.deadlineAt)),
     meals: (rsvp.mealOptions || []).join('\n'),
     allowNote: rsvp.allowNote === true,
+    askCeremony: rsvp.askCeremony === true,
   };
 }
 
@@ -47,6 +48,7 @@ export function RsvpSettings({ currentUser, eventId, onToast }) {
         deadlineDate,
         mealOptions: form.meals.split(/[\n,，、]/).map((m) => m.trim()).filter(Boolean),
         allowNote: form.allowNote,
+        askCeremony: form.askCeremony,
       });
       onToast?.(form.enabled ? '✅ 已開放賓客網上回覆' : '✅ 已儲存，網上回覆而家係關閉');
     } catch {
@@ -106,6 +108,14 @@ export function RsvpSettings({ currentUser, eventId, onToast }) {
         <label className="flex items-center gap-3 text-sm text-slate-700">
           <input type="checkbox" checked={form.allowNote} onChange={(e) => set({ allowNote: e.target.checked })} />
           畀賓客寫備註
+        </label>
+
+        <label className="flex items-start gap-3 text-sm text-slate-700">
+          <input type="checkbox" className="mt-0.5" checked={form.askCeremony} onChange={(e) => set({ askCeremony: e.target.checked })} />
+          <span>
+            分開問證婚／儀式同婚宴
+            <span className="block text-xs text-slate-600">賓客會分別答兩樣出唔出席；出席人數同餐飲只係問婚宴。</span>
+          </span>
         </label>
 
         {error && <p role="alert" className="text-sm text-rose-700">讀取唔到而家嘅設定，請重新整理頁面。</p>}
