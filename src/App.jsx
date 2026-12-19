@@ -3354,6 +3354,21 @@ export default function App() {
   const handleRemoveRundownCategory = (id) => writeRundownCategory(id, deleteField());
   const handleBulkDeleteRundown = (ids) =>
     runRundownBatches(ids, (batch, id) => batch.delete(rundownDoc(id)));
+  // 物資 template and import: same all-or-nothing batches as the rundown.
+  const resourceDoc = (id) =>
+    doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'resources', id);
+  const handleBulkUpsertResources = (items) =>
+    runRundownBatches(items, (batch, { id, ...rest }) =>
+      batch.set(resourceDoc(id), {
+        ...rest,
+        eventId: currentEvent.id,
+        eventName: currentEvent.name || null,
+        eventDate: currentEvent.date || null,
+        updatedAt: Date.now(),
+      }),
+    );
+  const handleBulkDeleteResources = (ids) =>
+    runRundownBatches(ids, (batch, id) => batch.delete(resourceDoc(id)));
   // 2026-07-27 — Migrated to event-scoped path.
   const handleReorderRundown = async (id, direction) => {
     if (!user || !id || !currentEvent?.id) return;
@@ -5531,6 +5546,8 @@ export default function App() {
                 onSetRundownPositions={handleSetRundownPositions}
                 onBulkUpsertRundown={handleBulkUpsertRundown}
                 onBulkDeleteRundown={handleBulkDeleteRundown}
+                onBulkUpsertResources={handleBulkUpsertResources}
+                onBulkDeleteResources={handleBulkDeleteResources}
                 rundownCategoryLabels={rundownCategoryLabels}
                 onSaveRundownCategory={handleSaveRundownCategory}
                 onRemoveRundownCategory={handleRemoveRundownCategory}

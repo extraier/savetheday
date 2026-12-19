@@ -71,6 +71,7 @@ import { ItemComments } from '../components/ItemComments';
 import { HelperPicker } from '../components/HelperPicker';
 import { RundownEntryForm } from '../components/RundownEntryForm';
 import { SupplyExtraFields, SupplyPhotoThumb } from '../components/supplies/SupplyExtraFields';
+import { SupplyBulkTools } from '../components/supplies/SupplyBulkTools';
 import { customSupplyCategories, rundownSlotLabel, supplyMatches } from '../lib/supplyItems';
 import { RundownBulkTools } from '../components/RundownBulkTools';
 import { RundownCategoryManager } from '../components/RundownCategoryManager';
@@ -1129,6 +1130,9 @@ function ResourcesTab({
   items,
   // Rundown entries, so an item can say which slot it is for.
   rundown = [],
+  // Template and import: many items in one batch, and their undo.
+  onBulkAdd,
+  onBulkRemove,
   onUpsert,
   onDelete,
   onToggle,
@@ -1445,6 +1449,15 @@ function ResourcesTab({
           </button>
         </div>
       </div>
+
+      {onBulkAdd && onBulkRemove && (
+        <SupplyBulkTools
+          items={items || []}
+          categoryLabel={(c) => RESOURCE_CATEGORIES[c] || c}
+          onAddMany={onBulkAdd}
+          onRemoveMany={onBulkRemove}
+        />
+      )}
 
       <NewResourceRow
         people={people}
@@ -3453,6 +3466,8 @@ export function WeddingDay({
   // Template / import / merge: many entries in one atomic batch.
   onBulkUpsertRundown,
   onBulkDeleteRundown,
+  onBulkUpsertResources,
+  onBulkDeleteResources,
   // Per-project category names ({ id: label }) and their writers.
   rundownCategoryLabels = null,
   onSaveRundownCategory,
@@ -3622,6 +3637,8 @@ export function WeddingDay({
           <ResourcesTab
             items={resources}
             rundown={rundown}
+            onBulkAdd={onBulkUpsertResources}
+            onBulkRemove={onBulkDeleteResources}
             people={namedPeople}
             onUpsert={onUpsertResource}
             onDelete={onDeleteResource}
