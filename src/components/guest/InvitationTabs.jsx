@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarDays, CalendarPlus, Camera, Download, ExternalLink, Heart, Home, MapPin } from 'lucide-react';
 import { downloadIcs, googleCalendarUrl, weddingIcs } from '../../lib/invitationCalendar';
 
@@ -36,6 +36,30 @@ const THEMED_CARDS_CSS = `
 .inv-themed :is(.ring-rose-400,.focus\\:ring-rose-400:focus){--tw-ring-color:var(--inv-action)}
 `;
 
+// Motion: the cover arrives piece by piece; opening splits the card like
+// a pair of doors through the 囍; tab changes fade up. Everything is off
+// when the phone asks for reduced motion.
+const OPEN_MS = 900;
+const MOTION_CSS = `
+@keyframes inv-rise{from{opacity:0;transform:translateY(14px);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
+@keyframes inv-seal{from{opacity:0;transform:scale(.7);filter:blur(6px)}60%{opacity:1}to{opacity:1;transform:none;filter:none}}
+@keyframes inv-frame{from{clip-path:inset(50% 50% 50% 50% round 2rem);opacity:0}to{clip-path:inset(0 0 0 0 round 2rem);opacity:.55}}
+@keyframes inv-door-l{to{transform:perspective(1200px) rotateY(-100deg)}}
+@keyframes inv-door-r{to{transform:perspective(1200px) rotateY(100deg)}}
+@keyframes inv-fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.inv-in{animation:inv-rise .7s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--d,0ms)}
+.inv-seal{animation:inv-seal .9s cubic-bezier(.16,1,.3,1) both}
+.inv-frame{animation:inv-frame 1.1s cubic-bezier(.16,1,.3,1) .1s both}
+.inv-door{position:fixed;top:0;bottom:0;width:50%;z-index:50;overflow:hidden;backface-visibility:hidden}
+.inv-door-l{left:0;transform-origin:left center;animation:inv-door-l ${OPEN_MS}ms cubic-bezier(.65,0,.35,1) both;box-shadow:inset -10px 0 24px -12px rgba(0,0,0,.35)}
+.inv-door-r{right:0;transform-origin:right center;animation:inv-door-r ${OPEN_MS}ms cubic-bezier(.65,0,.35,1) both;box-shadow:inset 10px 0 24px -12px rgba(0,0,0,.35)}
+.inv-door span{position:absolute;top:50%;font-size:7rem;line-height:1;transform:translateY(-50%)}
+.inv-door-l span{right:0;transform:translate(50%,-50%)}
+.inv-door-r span{left:0;transform:translate(-50%,-50%)}
+.inv-tab{animation:inv-fade .45s cubic-bezier(.16,1,.3,1) both}
+@media (prefers-reduced-motion:reduce){.inv-in,.inv-seal,.inv-frame,.inv-tab{animation:none}.inv-door{display:none}}
+`;
+
 const TABS = [
   { id: 'home', label: '首頁', Icon: Home },
   { id: 'schedule', label: '日程', Icon: CalendarDays },
@@ -62,6 +86,16 @@ export function InvitationTabs({
   startOpen = false,
 }) {
   const [opened, setOpened] = useState(startOpen);
+  const [doors, setDoors] = useState(false);
+  useEffect(() => {
+    if (!doors) return undefined;
+    const t = setTimeout(() => setDoors(false), OPEN_MS + 50);
+    return () => clearTimeout(t);
+  }, [doors]);
+  function openInvitation() {
+    setOpened(true);
+    setDoors(true);
+  }
   const [tab, setTab] = useState('home');
   const dateLabel = chineseDateLabel(eventDate);
   const calendar = { title: eventName || '婚禮', dateStr: eventDate, timeStr: eventTime, venue: eventVenue, address: eventAddress };
@@ -101,26 +135,27 @@ export function InvitationTabs({
   if (!opened) {
     return (
       <div style={vars} data-testid="invitation-cover-screen" className="max-w-md mx-auto">
+        <style>{MOTION_CSS}</style>
         {banner}
         <section
           className="relative flex min-h-[100svh] flex-col items-center justify-center px-8 py-16 text-center"
           style={{ background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-ink)' }}
         >
-          <div aria-hidden="true" className="absolute inset-5 rounded-[2rem] border" style={{ borderColor: 'var(--inv-cover-accent)', opacity: 0.55 }} />
-          <p aria-hidden="true" className="text-6xl leading-none" style={{ ...display, color: 'var(--inv-cover-accent)' }}>囍</p>
-          <p className="mt-8 text-sm tracking-[0.3em]" style={{ color: 'var(--inv-cover-muted)' }}>誠邀 {guest?.name || '閣下'}</p>
-          <h1 className="mt-4 text-[2.5rem] font-bold leading-tight text-balance" style={display}>
+          <div aria-hidden="true" className="inv-frame absolute inset-5 rounded-[2rem] border" style={{ borderColor: 'var(--inv-cover-accent)', opacity: 0.55 }} />
+          <p aria-hidden="true" className="inv-seal text-6xl leading-none" style={{ ...display, color: 'var(--inv-cover-accent)' }}>囍</p>
+          <p className="inv-in mt-8 text-sm tracking-[0.3em]" style={{ '--d': '350ms', color: 'var(--inv-cover-muted)' }}>誠邀 {guest?.name || '閣下'}</p>
+          <h1 className="inv-in mt-4 text-[2.5rem] font-bold leading-tight text-balance" style={{ ...display, '--d': '500ms' }}>
             {eventName || '婚禮'}
           </h1>
-          <div className="mt-8 h-px w-16" style={{ background: 'var(--inv-cover-accent)' }} />
-          {dateLabel && <p className="mt-8 text-lg" style={display}>{dateLabel}</p>}
-          {eventTime && <p className="mt-1 text-base" style={{ color: 'var(--inv-cover-muted)' }}>{eventTime} 恭候</p>}
-          {eventVenue && <p className="mt-4 text-base" style={{ color: 'var(--inv-cover-muted)' }}>{eventVenue}</p>}
+          <div className="inv-in mt-8 h-px w-16" style={{ '--d': '650ms', background: 'var(--inv-cover-accent)' }} />
+          {dateLabel && <p className="inv-in mt-8 text-lg" style={{ ...display, '--d': '750ms' }}>{dateLabel}</p>}
+          {eventTime && <p className="inv-in mt-1 text-base" style={{ '--d': '820ms', color: 'var(--inv-cover-muted)' }}>{eventTime} 恭候</p>}
+          {eventVenue && <p className="inv-in mt-4 text-base" style={{ '--d': '900ms', color: 'var(--inv-cover-muted)' }}>{eventVenue}</p>}
           <button
             type="button"
-            onClick={() => setOpened(true)}
-            className="relative mt-12 rounded-full px-8 py-3.5 text-base font-bold shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-transform active:scale-[0.98]"
-            style={{ background: 'var(--inv-cover-accent)', color: 'var(--inv-cover-bg)' }}
+            onClick={openInvitation}
+            className="inv-in relative mt-12 rounded-full px-8 py-3.5 text-base font-bold shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition-transform active:scale-[0.98]"
+            style={{ '--d': '1100ms', background: 'var(--inv-cover-accent)', color: 'var(--inv-cover-bg)' }}
           >
             查看邀請函
           </button>
@@ -131,6 +166,16 @@ export function InvitationTabs({
 
   return (
     <div style={{ ...vars, background: 'var(--inv-bg)', color: 'var(--inv-ink)' }} className="max-w-md mx-auto min-h-[100svh] pb-24" data-testid="invitation-tabs">
+      <style>{MOTION_CSS}</style>
+      {doors && (
+        <div aria-hidden="true" data-testid="invitation-doors">
+          {['l', 'r'].map((side) => (
+            <div key={side} className={`inv-door inv-door-${side}`} style={{ background: 'var(--inv-cover-bg)' }}>
+              <span style={{ ...display, color: 'var(--inv-cover-accent)' }}>囍</span>
+            </div>
+          ))}
+        </div>
+      )}
       {banner}
       <header className="px-6 pt-8 pb-6 text-center" style={{ background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-ink)' }}>
         <h1 className="text-2xl font-bold text-balance" style={display}>{eventName || '婚禮'}</h1>
@@ -138,7 +183,7 @@ export function InvitationTabs({
       </header>
 
       <style>{THEMED_CARDS_CSS}</style>
-      <main className="inv-themed px-4 pt-5 space-y-4">
+      <main key={tab} className="inv-themed inv-tab px-4 pt-5 space-y-4">
         {tab === 'home' && (
           <>
             <section className="rounded-2xl border p-6 text-center" style={{ background: 'var(--inv-card)', borderColor: 'var(--inv-line)' }}>

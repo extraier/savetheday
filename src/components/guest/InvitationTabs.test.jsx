@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PersonalGuestPortal } from '../../screens/PersonalGuestPortal';
 import { eventWindow, googleCalendarUrl, weddingIcs } from '../../lib/invitationCalendar';
 import { chineseDateLabel, daysUntil } from './InvitationTabs';
@@ -85,6 +85,20 @@ describe('themed invitation', () => {
     expect(screen.getByText(/電子人情/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '相片' }));
     expect(screen.getByText('現場相片分享')).toBeInTheDocument();
+  });
+
+  it('plays the opening doors once, then removes them', () => {
+    vi.useFakeTimers();
+    try {
+      render(<PersonalGuestPortal {...base} invitationTemplate="hongbao" />);
+      fireEvent.click(screen.getByRole('button', { name: '查看邀請函' }));
+      expect(screen.getByTestId('invitation-doors')).toBeInTheDocument();
+      expect(screen.getByText('第 8 枱')).toBeInTheDocument();
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByTestId('invitation-doors')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('marks the couple preview and blocks sending', () => {
