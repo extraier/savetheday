@@ -28,6 +28,7 @@ import { EventDateEditor } from '../EventDateEditor';
 // Cloud Function deployed in P2a.
 import { GuestExperiencePublisher } from '../GuestExperiencePublisher';
 import { RsvpSettings } from '../RsvpSettings';
+import { InvitationThemePicker } from '../InvitationThemePicker';
 import { ReceptionAllergySetting } from '../ReceptionAllergySetting';
 
 export function EventSettingsModal({
@@ -80,6 +81,12 @@ export function EventSettingsModal({
         )}
 
         <RsvpSettings
+          currentUser={currentUser}
+          eventId={currentEvent?.id}
+          onToast={onToast}
+        />
+
+        <InvitationThemePicker
           currentUser={currentUser}
           eventId={currentEvent?.id}
           onToast={onToast}

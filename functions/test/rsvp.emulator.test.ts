@@ -19,7 +19,7 @@ type Call = { run: (req: unknown) => Promise<Record<string, unknown>> };
 
 describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
   let db: Firestore;
-  let fns: Record<'respondToRsvp' | 'saveRsvpSettings' | 'getGuestPortalBootstrap', Call>;
+  let fns: Record<'respondToRsvp' | 'saveRsvpSettings' | 'getGuestPortalBootstrap' | 'saveInvitationTheme', Call>;
 
   const call = (name: keyof typeof fns, uid: string, data: Record<string, unknown> = {}) =>
     fns[name].run({ auth: { uid }, data: { ownerUid, eventId, ...data } });
@@ -107,6 +107,19 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
     await open();
     await call('respondToRsvp', 'phone-a', { status: 'attending', partySize: 1, ceremony: 'declined' });
     expect(await guest('a')).toMatchObject({ rsvpStatus: 'attending', rsvpCeremonyStatus: null });
+  });
+
+  it('saves the invitation theme for the couple only, keeping the RSVP block', async () => {
+    await open();
+    await call('saveInvitationTheme', 'partner', { templateId: 'hongbao' });
+    const pub = (await publicRef().get()).data();
+    expect(pub?.theme?.templateId).toBe('hongbao');
+    expect(pub?.rsvp?.enabled).toBe(true);
+    await expect(call('saveInvitationTheme', 'phone-a', { templateId: 'ivory' }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(call('saveInvitationTheme', ownerUid, { templateId: 'neon' }))
+      .rejects.toMatchObject({ code: 'invalid-argument' });
+    expect((await publicRef().get()).data()?.theme?.templateId).toBe('hongbao');
   });
 
   it('refuses a caller without a guest link, including the owner in preview', async () => {
