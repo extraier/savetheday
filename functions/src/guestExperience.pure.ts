@@ -770,3 +770,19 @@ export function buildBootstrapGuest(
     guestMessage: typeof g.guestMessage === 'string' ? g.guestMessage : '',
   };
 }
+
+/**
+ * Fill the hero's couple names and date label from the event doc when
+ * the draft leaves them blank. No screen writes draft.hero yet, so
+ * without this every publish failed once a theme or cover had created
+ * the draft. Values the draft does set win.
+ */
+export function withEventHero(
+  draft: DraftInput,
+  event: { name?: unknown; date?: unknown } | undefined,
+): DraftInput {
+  const hero = draft.hero ?? {};
+  const names = cleanText(hero.coupleNames, 120) || cleanText(event?.name, 120);
+  const date = cleanText(hero.dateLabel, 80) || cleanText(event?.date, 80);
+  return { ...draft, hero: { ...hero, coupleNames: names, dateLabel: date } };
+}

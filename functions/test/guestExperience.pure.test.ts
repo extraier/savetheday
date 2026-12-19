@@ -18,6 +18,7 @@ import {
   OwnershipError,
   LinkInvalidError,
   assertOwnerOrCoOwner,
+  withEventHero,
   projectDraft,
   validateLinkShape,
   sanitizeRsvpRequest,
@@ -688,5 +689,30 @@ describe('buildBootstrapGuest', () => {
       GUEST_ID,
     );
     expect(built!.rsvpPartySize).toBe(1);
+  });
+});
+
+describe('withEventHero', () => {
+  it('fills blank names and date from the event so a theme-only draft publishes', () => {
+    const draft = { theme: { templateId: 'ivory' } };
+    expect(projectDraft(draft)).toBeNull();
+    const filled = withEventHero(draft, { name: 'A & B', date: '2027-03-20' });
+    const p = projectDraft(filled);
+    expect(p?.hero.coupleNames).toBe('A & B');
+    expect(p?.hero.dateLabel).toBe('2027-03-20');
+    expect(p?.theme.templateId).toBe('ivory');
+  });
+
+  it('keeps what the draft sets', () => {
+    const filled = withEventHero(
+      { hero: { coupleNames: 'Draft', dateLabel: '1 Jan', countdownEnabled: true } },
+      { name: 'Event', date: '2027-03-20' },
+    );
+    expect(filled.hero).toMatchObject({ coupleNames: 'Draft', dateLabel: '1 Jan', countdownEnabled: true });
+  });
+
+  it('still refuses when neither draft nor event has them', () => {
+    expect(projectDraft(withEventHero({}, { name: '', date: null }))).toBeNull();
+    expect(projectDraft(withEventHero({}, undefined))).toBeNull();
   });
 });
