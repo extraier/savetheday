@@ -22,7 +22,7 @@ const RSVP_LABEL = { attending: '出席', declined: '唔出席' };
 const INVITE_LABEL = { sent: '已寄出', failed: '寄唔到', sending: '未確定', unknown: '未確定' };
 
 export const GUEST_EXPORT_COLUMNS = [
-  '姓名', '電話', 'Email', '組別', '邀請人數', '回覆', '出席人數', '餐飲', '枱號', '電郵喜帖', '已打開連結', '已報到',
+  '姓名', '電話', 'Email', '組別', '邀請人數', '回覆', '出席人數', '餐飲', '證婚', '枱號', '電郵喜帖', '已打開連結', '已報到',
 ];
 
 function partySize(guest) {
@@ -42,6 +42,7 @@ export function guestExportRows(guests) {
       RSVP_LABEL[g.rsvpStatus] || '未回覆',
       partySize(g),
       g.rsvpStatus === 'attending' ? g.rsvpMealChoice || '' : '',
+      RSVP_LABEL[g.rsvpCeremonyStatus] || '',
       g.tableNumber || '',
       INVITE_LABEL[g.inviteStatus] || '',
       g.linkOpenedAt ? '是' : '',

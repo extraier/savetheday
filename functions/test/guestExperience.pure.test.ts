@@ -436,6 +436,7 @@ describe('sanitizeRsvpRequest', () => {
       partySize: 3,
       mealChoice: 'beef',
       note: 'hi',
+      ceremony: null,
     });
   });
 
@@ -449,6 +450,7 @@ describe('sanitizeRsvpRequest', () => {
       partySize: 0,
       mealChoice: null,
       note: null,
+      ceremony: null,
     });
   });
 
@@ -549,6 +551,23 @@ describe('readRsvpDeadline', () => {
   });
 });
 
+describe('RSVP ceremony asked separately', () => {
+  const base = { allowPartySize: true, maxPartySize: 4, allowNote: false, invitedCount: 2 };
+  it('needs a ceremony answer when the couple asks for one', () => {
+    expect(sanitizeRsvpRequest({ status: 'attending', partySize: 2 }, { ...base, askCeremony: true })).toBeNull();
+    expect(sanitizeRsvpRequest({ status: 'declined', ceremony: 'attending' }, { ...base, askCeremony: true }))
+      .toMatchObject({ status: 'declined', partySize: 0, ceremony: 'attending' });
+    expect(sanitizeRsvpRequest({ status: 'attending', ceremony: 'maybe' }, { ...base, askCeremony: true })).toBeNull();
+  });
+  it('never stores a ceremony answer when it is not asked', () => {
+    expect(sanitizeRsvpRequest({ status: 'attending', ceremony: 'attending' }, base)).toMatchObject({ ceremony: null });
+  });
+  it('carries the setting through settings and the public projection', () => {
+    expect(sanitizeRsvpSettings({ enabled: true, deadlineDate: '', askCeremony: true })?.askCeremony).toBe(true);
+    expect(sanitizeRsvpSettings({ enabled: true, deadlineDate: '' })?.askCeremony).toBe(false);
+  });
+});
+
 describe('sanitizeRsvpSettings', () => {
   it('turns the chosen day into the end of that day in Hong Kong', () => {
     const r = sanitizeRsvpSettings({
@@ -562,6 +581,7 @@ describe('sanitizeRsvpSettings', () => {
       deadlineMs: Date.parse('2027-01-31T15:59:59.999Z'),
       mealOptions: ['中餐', '素食'],
       allowNote: true,
+      askCeremony: false,
     });
   });
   it('allows no deadline but refuses a day that does not exist', () => {

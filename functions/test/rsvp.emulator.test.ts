@@ -67,7 +67,7 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
     const result = await call('respondToRsvp', 'phone-a', {
       status: 'attending', partySize: 2, mealChoice: '素食', note: '一位小朋友',
     });
-    expect(result).toEqual({ ok: true, status: 'attending', partySize: 2 });
+    expect(result).toEqual({ ok: true, status: 'attending', partySize: 2, ceremony: null });
     const { guest: seen } = await call('getGuestPortalBootstrap', 'phone-a');
     expect(seen).toMatchObject({
       invitedCount: 2, rsvpStatus: 'attending', rsvpPartySize: 2, rsvpMealChoice: '素食', rsvpNote: '一位小朋友',
@@ -91,6 +91,22 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
     });
     expect((await guest('a'))!.rsvpStatus).toBeUndefined();
     expect((await guest('b'))!.rsvpStatus).toBe('attending');
+  });
+
+  it('asks the ceremony separately when the couple turns it on', async () => {
+    await open({ askCeremony: true });
+    expect((await publicRef().get()).data()?.rsvp?.askCeremony).toBe(true);
+    await expect(call('respondToRsvp', 'phone-a', { status: 'attending', partySize: 2 }))
+      .rejects.toMatchObject({ code: 'invalid-argument' });
+    const result = await call('respondToRsvp', 'phone-a', { status: 'declined', ceremony: 'attending' });
+    expect(result).toMatchObject({ status: 'declined', partySize: 0, ceremony: 'attending' });
+    expect(await guest('a')).toMatchObject({ rsvpStatus: 'declined', rsvpCeremonyStatus: 'attending' });
+    const { guest: seen } = await call('getGuestPortalBootstrap', 'phone-a');
+    expect(seen).toMatchObject({ rsvpCeremonyStatus: 'attending' });
+    // Turned off again, a ceremony answer sent anyway is not stored.
+    await open();
+    await call('respondToRsvp', 'phone-a', { status: 'attending', partySize: 1, ceremony: 'declined' });
+    expect(await guest('a')).toMatchObject({ rsvpStatus: 'attending', rsvpCeremonyStatus: null });
   });
 
   it('refuses a caller without a guest link, including the owner in preview', async () => {

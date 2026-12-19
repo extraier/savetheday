@@ -17,7 +17,9 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
     partySize: guest.rsvpPartySize,
     mealChoice: guest.rsvpMealChoice || '',
     note: guest.rsvpNote || '',
+    ceremony: guest.rsvpCeremonyStatus || '',
   };
+  const askCeremony = config?.askCeremony === true;
   const hasReply = current.status === 'attending' || current.status === 'declined';
 
   const [form, setForm] = useState(null);
@@ -29,12 +31,13 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
   const deadline = rsvpDeadlineMs(config.deadlineAt);
   const closed = deadline !== null && deadline < Date.now();
   const draft = form || startForm(current, hasReply, maxParty, meals);
+  const ready = Boolean(draft.status) && (!askCeremony || Boolean(draft.ceremony));
   const editing = !closed && (form !== null || !hasReply);
   const set = (patch) => setForm({ ...draft, ...patch });
 
   async function submit(event) {
     event.preventDefault();
-    if (!onSubmit || preview || sending || !draft.status) return;
+    if (!onSubmit || preview || sending || !ready) return;
     setSending(true);
     setError('');
     const reply = {
@@ -42,6 +45,7 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
       partySize: draft.partySize,
       mealChoice: draft.status === 'attending' ? draft.mealChoice : '',
       note: draft.note.trim(),
+      ...(askCeremony ? { ceremony: draft.ceremony } : {}),
     };
     try {
       const result = await onSubmit(reply);
@@ -76,8 +80,11 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
           {hasReply ? (
             <div role="status">
               <p className="text-lg font-black text-slate-800">
-                {current.status === 'attending' ? `您會出席，共 ${current.partySize || 1} 位` : '您未能出席'}
+                {(askCeremony ? '婚宴：' : '') + (current.status === 'attending' ? `您會出席，共 ${current.partySize || 1} 位` : '您未能出席')}
               </p>
+              {askCeremony && current.ceremony && (
+                <p className="text-sm text-slate-700 mt-1">證婚／儀式：{current.ceremony === 'attending' ? '會出席' : '未能出席'}</p>
+              )}
               {current.status === 'attending' && current.mealChoice && (
                 <p className="text-sm text-slate-600 mt-1">餐飲：{current.mealChoice}</p>
               )}
@@ -104,8 +111,22 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
 
       {editing && (
         <form onSubmit={submit} className="mt-4 space-y-4">
+          {askCeremony && (
+            <fieldset>
+              <legend className="text-sm font-bold text-slate-700 mb-2">您會出席證婚／儀式嗎？</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <Choice name="rsvp-ceremony" checked={draft.ceremony === 'attending'} onChange={() => set({ ceremony: 'attending' })}>
+                  會出席
+                </Choice>
+                <Choice name="rsvp-ceremony" checked={draft.ceremony === 'declined'} onChange={() => set({ ceremony: 'declined' })}>
+                  未能出席
+                </Choice>
+              </div>
+            </fieldset>
+          )}
+
           <fieldset>
-            <legend className="text-sm font-bold text-slate-700 mb-2">您會出席嗎？</legend>
+            <legend className="text-sm font-bold text-slate-700 mb-2">{askCeremony ? '您會出席婚宴嗎？' : '您會出席嗎？'}</legend>
             <div className="grid grid-cols-2 gap-2">
               <Choice name="rsvp-status" checked={draft.status === 'attending'} onChange={() => set({ status: 'attending' })}>
                 會出席
@@ -184,7 +205,7 @@ export function RsvpCard({ guest, config, onSubmit, preview = false }) {
             )}
             <button
               type="submit"
-              disabled={preview || !onSubmit || sending || !draft.status}
+              disabled={preview || !onSubmit || sending || !ready}
               className="flex-1 min-h-11 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-600 flex items-center justify-center gap-2"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
@@ -205,6 +226,7 @@ function startForm(current, hasReply, maxParty, meals) {
     // A choice the couple has since removed would be refused.
     mealChoice: meals.includes(current.mealChoice) ? current.mealChoice : '',
     note: current.note,
+    ceremony: hasReply ? current.ceremony || '' : '',
   };
 }
 

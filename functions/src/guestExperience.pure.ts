@@ -171,6 +171,7 @@ export interface DraftInput {
     maxPartySize?: unknown;
     mealOptions?: unknown;
     allowNote?: unknown;
+    askCeremony?: unknown;
   };
   venues?: unknown;
   schedule?: unknown;
@@ -216,6 +217,8 @@ export interface ProjectedRsvp {
   maxPartySize: number;
   mealOptions: string[];
   allowNote: boolean;
+  /** Ask the ceremony (證婚) separately from the banquet. */
+  askCeremony: boolean;
 }
 
 export interface ProjectedTheme {
@@ -381,6 +384,7 @@ export function projectDraft(draft: DraftInput): PublicProjection | null {
       maxPartySize: clampInt(rsvp.maxPartySize, 1, 10, 1),
       mealOptions,
       allowNote: rsvp.allowNote === true,
+      askCeremony: rsvp.askCeremony === true,
     },
     venues,
     schedule,
@@ -537,6 +541,7 @@ export interface RsvpSettings {
   deadlineMs: number | null;
   mealOptions: string[];
   allowNote: boolean;
+  askCeremony: boolean;
 }
 
 /**
@@ -548,6 +553,7 @@ export function sanitizeRsvpSettings(input: {
   deadlineDate?: unknown;
   mealOptions?: unknown;
   allowNote?: unknown;
+  askCeremony?: unknown;
 }): RsvpSettings | null {
   const day = input.deadlineDate ?? '';
   if (typeof day !== 'string') return null;
@@ -561,6 +567,7 @@ export function sanitizeRsvpSettings(input: {
       .filter(Boolean)
       .slice(0, 12),
     allowNote: input.allowNote === true,
+    askCeremony: input.askCeremony === true,
   };
 }
 
@@ -577,6 +584,7 @@ export interface RsvpRequestInput {
   partySize?: unknown;
   mealChoice?: unknown;
   note?: unknown;
+  ceremony?: unknown;
 }
 
 export interface RsvpSanitized {
@@ -584,6 +592,8 @@ export interface RsvpSanitized {
   partySize: number;
   mealChoice: string | null;
   note: string | null;
+  /** The ceremony answer when the couple asks it separately, else null. */
+  ceremony: RsvpStatus | null;
 }
 
 /**
@@ -600,11 +610,21 @@ export function sanitizeRsvpRequest(
     maxPartySize: number;
     allowNote: boolean;
     invitedCount: number;
+    askCeremony?: boolean;
   },
 ): RsvpSanitized | null {
   const status = cleanText(req.status, 20);
   if (!RSVP_STATUSES.includes(status as RsvpStatus)) return null;
   const typedStatus = status as RsvpStatus;
+
+  // Asked separately, the ceremony needs its own answer; otherwise it is
+  // never stored, whatever the client sent.
+  let ceremony: RsvpStatus | null = null;
+  if (config.askCeremony) {
+    const raw = cleanText(req.ceremony, 20);
+    if (!RSVP_STATUSES.includes(raw as RsvpStatus)) return null;
+    ceremony = raw as RsvpStatus;
+  }
 
   // partySize: only honored when allowPartySize is on; clamps to what
   // both the event and this guest's own invitation allow; defaults to 1.
@@ -630,9 +650,9 @@ export function sanitizeRsvpRequest(
   // client that sends partySize: 99 + status: 'declined' trying to
   // bias owner stats.
   if (typedStatus === 'declined') {
-    return { status: 'declined', partySize: 0, mealChoice: null, note };
+    return { status: 'declined', partySize: 0, mealChoice: null, note, ceremony };
   }
-  return { status: 'attending', partySize, mealChoice, note };
+  return { status: 'attending', partySize, mealChoice, note, ceremony };
 }
 
 /**
@@ -681,6 +701,7 @@ export interface BootstrapGuestDoc {
   rsvpPartySize?: unknown;
   rsvpMealChoice?: unknown;
   rsvpNote?: unknown;
+  rsvpCeremonyStatus?: unknown;
   guestMessage?: unknown;
 }
 
@@ -701,6 +722,7 @@ export interface BootstrapGuest {
   rsvpPartySize: number;
   rsvpMealChoice: string | null;
   rsvpNote: string | null;
+  rsvpCeremonyStatus: string | null;
   guestMessage: string;
 }
 
@@ -723,6 +745,10 @@ export function buildBootstrapGuest(
     rsvpMealChoice:
       typeof g.rsvpMealChoice === 'string' ? g.rsvpMealChoice : null,
     rsvpNote: typeof g.rsvpNote === 'string' ? g.rsvpNote : null,
+    rsvpCeremonyStatus:
+      g.rsvpCeremonyStatus === 'attending' || g.rsvpCeremonyStatus === 'declined'
+        ? g.rsvpCeremonyStatus
+        : null,
     guestMessage: typeof g.guestMessage === 'string' ? g.guestMessage : '',
   };
 }
