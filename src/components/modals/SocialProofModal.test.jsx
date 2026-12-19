@@ -41,3 +41,10 @@ describe('SocialProofModal', () => {
     expect(submitCall()[1].eventId).toBe('e2');
   });
 });
+
+describe('SocialProofModal stacking', () => {
+  it('sits above full-screen editors (z-50), level with the payment modal', () => {
+    render(<SocialProofModal isOpen onClose={() => {}} ownerUid="o1" eventId="e1" />);
+    expect(screen.getByRole('dialog').className).toContain('z-[60]');
+  });
+});
