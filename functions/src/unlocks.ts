@@ -34,6 +34,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { isOwnUploadUrl } from './unlocks.pure';
 import { anyActivePremiumUnlock, mapStoredUnlock, unlockIsActive } from './entitlementResolver';
 
 if (getApps().length === 0) {
@@ -339,7 +340,7 @@ export const submitSocialProof = onCall(
       if (screenshotUrl.length > 2000) {
         throw new HttpsError('invalid-argument', 'screenshotUrl too long.');
       }
-      if (!screenshotUrl.includes(`/social-proofs/${uid}/`)) {
+      if (!isOwnUploadUrl(screenshotUrl, 'social-proofs', uid)) {
         throw new HttpsError('permission-denied', 'screenshotUrl must be under your own folder.');
       }
     }
@@ -807,7 +808,7 @@ export const submitPaymentReceipt = onCall(
       }
     }
 
-    if (!screenshotUrl || !screenshotUrl.includes(`/payment-receipts/${uid}/`)) {
+    if (!isOwnUploadUrl(screenshotUrl, 'payment-receipts', uid)) {
       throw new HttpsError('permission-denied', 'screenshotUrl must be under your own folder.');
     }
 
