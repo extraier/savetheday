@@ -191,6 +191,7 @@ import { TabNav } from './components/TabNav';
 import { JoinAsVendorCTA } from './components/JoinAsVendorCTA';
 import { UpgradeModal } from './components/modals/UpgradeModal';
 import { PurchaseModal } from './components/PurchaseModal';
+import { publicPhotoUrl } from './lib/photoUrl';
 import { SocialProofModal } from './components/modals/SocialProofModal';
 import { UserMenu } from './components/UserMenu';
 import { ProjectHeader } from './components/ProjectHeader';
@@ -2878,12 +2879,17 @@ export default function App() {
     ),
     [allGuests, guestGiftDocs, currentEvent, helperPerms, canReadGiftAmounts],
   );
+  // In guest mode currentEvent is not set; the wedding comes from the
+  // guest link (guest.qEvent). Filtering on currentEvent alone left
+  // guests with an empty list, so their own uploads never showed.
+  const photoEventId = guest.isGuestMode ? guest.qEvent : currentEvent?.id;
   const eventPhotos = useMemo(
     () =>
       allPhotos
-        .filter((p) => p.eventId === currentEvent?.id)
+        .filter((p) => p.eventId === photoEventId)
+        .map((p) => ({ ...p, url: publicPhotoUrl(p.url), thumbnailUrl: publicPhotoUrl(p.thumbnailUrl) }))
         .sort((a, b) => b.createdAt - a.createdAt),
-    [allPhotos, currentEvent],
+    [allPhotos, photoEventId],
   );
 
   const totalBudget = currentEvent?.budget || 350000;

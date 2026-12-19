@@ -74,6 +74,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 // Extensionless or .ts crashed this function (ERR_MODULE_NOT_FOUND).
 import { resolveServerEntitlementLimit } from '../functions/src/entitlementResolver.js';
 import { reserveQuota, finalizeQuota, releaseQuota, recordQuotaBlocked } from './photo-upload-quota.js';
+import { publicPhotoUrl } from '../src/lib/photoUrl.js';
 
 const NAS_UPLOAD_URL =
   process.env.NAS_UPLOAD_URL ||
@@ -682,6 +683,12 @@ async function _handler(req, res) {
   // status; if not, send raw text.
   try {
     const json = JSON.parse(responseText);
+    // The NAS builds URLs from an old Tailscale hostname; hand the
+    // browser the public CDN address instead.
+    if (json && typeof json === 'object') {
+      if (json.url) json.url = publicPhotoUrl(json.url);
+      if (json.thumbnailUrl) json.thumbnailUrl = publicPhotoUrl(json.thumbnailUrl);
+    }
     res.status(upstream.status).json(json);
   } catch {
     res.status(upstream.status).send(responseText);
