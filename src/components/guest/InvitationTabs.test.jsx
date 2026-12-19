@@ -110,3 +110,46 @@ describe('themed invitation', () => {
     expect(screen.queryByTestId('guest-message-card')).toBeNull();
   });
 });
+
+describe('couple photos, story and music', () => {
+  const content = {
+    coverUrl: 'https://firebasestorage.googleapis.com/v0/b/x/o/c.jpg?alt=media&token=t',
+    story: { title: '我們的故事', text: '喺圖書館識。', photos: ['https://firebasestorage.googleapis.com/v0/b/x/o/1.jpg', 'https://firebasestorage.googleapis.com/v0/b/x/o/2.jpg'] },
+    music: { url: 'https://firebasestorage.googleapis.com/v0/b/x/o/m.mp3', title: '示範歌' },
+  };
+
+  it('puts the couple photo on the cover', () => {
+    render(<PersonalGuestPortal {...base} invitationTemplate="hongbao" invitationContent={content} />);
+    expect(screen.getByAltText('新人相')).toHaveAttribute('src', content.coverUrl);
+  });
+
+  it('shows the story and album, and opens a photo large', () => {
+    render(<PersonalGuestPortal {...base} invitationTemplate="ivory" invitationContent={content} />);
+    fireEvent.click(screen.getByRole('button', { name: '查看邀請函' }));
+    fireEvent.click(screen.getByRole('button', { name: '相片' }));
+    expect(screen.getByTestId('invitation-story')).toHaveTextContent('喺圖書館識。');
+    fireEvent.click(screen.getByRole('button', { name: '睇大第 2 張相' }));
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('相簿第 2 張，共 2 張');
+    fireEvent.click(screen.getByRole('button', { name: '下一張' }));
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('相簿第 1 張，共 2 張');
+    fireEvent.click(screen.getByRole('button', { name: '閂相' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps music off and undownloaded until the guest taps', () => {
+    const { container } = render(<PersonalGuestPortal {...base} invitationTemplate="garden" invitationContent={content} startOpen />);
+    fireEvent.click(screen.getByRole('button', { name: '查看邀請函' }));
+    const audio = container.ownerDocument.querySelector('audio');
+    expect(audio).toHaveAttribute('preload', 'none');
+    expect(audio.autoplay).toBe(false);
+    expect(screen.getByRole('button', { name: '播放音樂：示範歌' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('hides the story block when there is nothing to show', () => {
+    render(<PersonalGuestPortal {...base} invitationTemplate="ivory" invitationContent={{ coverUrl: null, story: { title: '', text: '', photos: [] }, music: null }} />);
+    fireEvent.click(screen.getByRole('button', { name: '查看邀請函' }));
+    fireEvent.click(screen.getByRole('button', { name: '相片' }));
+    expect(screen.queryByTestId('invitation-story')).toBeNull();
+    expect(screen.queryByRole('button', { name: /播放音樂/ })).toBeNull();
+  });
+});
