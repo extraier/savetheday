@@ -30,8 +30,6 @@ const baseProps = {
   ],
   userRole: 'owner',
   helperPerms: null,
-  searchQuery: '',
-  onSearchChange: () => {},
   newGuestForm: { name: '', group: '' },
   onNewGuestFormChange: () => {},
   onAddGuest: () => {},
@@ -53,6 +51,33 @@ describe('GuestList smoke — App.jsx line 860 render', () => {
     // stack and the table — assert presence with getAllByText.
     expect(screen.getAllByText('陳大文').length).toBeGreaterThan(0);
     expect(screen.getAllByText('李小花').length).toBeGreaterThan(0);
+  });
+
+  it('searches by name, phone or email, including family members', () => {
+    const guests = [
+      ...baseProps.guests,
+      { id: 'g3', guestId: 'ABC003', name: '張三', phone: '+852 9876 5432', email: 'zhang@example.com', group: '同事' },
+      { id: 'g4', guestId: 'ABC004', name: '李小狗', householdId: 'ABC002', group: '新娘朋友' },
+    ];
+    render(<GuestList {...baseProps} guests={guests} />);
+    const box = screen.getByRole('textbox', { name: '搜尋嘉賓' });
+    fireEvent.change(box, { target: { value: '9876 5432' } });
+    expect(screen.getAllByText('張三').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('陳大文')).toHaveLength(0);
+    fireEvent.change(box, { target: { value: 'ZHANG@' } });
+    expect(screen.getAllByText('張三').length).toBeGreaterThan(0);
+    fireEvent.change(box, { target: { value: '小狗' } });
+    expect(screen.getAllByText('李小花').length).toBeGreaterThan(0);
+    fireEvent.change(box, { target: { value: '冇呢個人' } });
+    expect(screen.getAllByText('搵唔到符合嘅嘉賓').length).toBeGreaterThan(0);
+  });
+
+  it('offers the export to the couple only', () => {
+    const { unmount } = render(<GuestList {...baseProps} />);
+    expect(screen.getByRole('button', { name: '匯出名單' })).toBeTruthy();
+    unmount();
+    render(<GuestList {...baseProps} userRole="helper" helperPerms={{ canViewGuestList: true }} />);
+    expect(screen.queryByRole('button', { name: '匯出名單' })).toBeNull();
   });
 
   it('names the add-guest dropdowns', () => {

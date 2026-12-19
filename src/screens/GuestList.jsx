@@ -3,6 +3,7 @@ import { sanitizeGuestForHelper } from '../lib/helpers';
 import { rsvpDeadlineMs, rsvpInvitations } from '../lib/rsvp';
 import { GuestMailing, InviteChip, WhatsappDialog } from '../components/GuestMailing';
 import { GuestBulkImport } from '../components/GuestBulkImport';
+import { downloadGuestsCsv, guestMatches } from '../lib/guestExport';
 import { RsvpChip, RsvpDetail, RsvpSummary } from '../components/RsvpSummary';
 import {
   Users,
@@ -22,8 +23,6 @@ export function GuestList({
   guests,
   userRole,
   helperPerms,
-  searchQuery,
-  onSearchChange,
   newGuestForm,
   onNewGuestFormChange,
   onAddGuest,
@@ -43,6 +42,7 @@ export function GuestList({
 }) {
   const [whatsappGuest, setWhatsappGuest] = useState(null);
   const [rsvpFilter, setRsvpFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [addMode, setAddMode] = useState('single'); // 'single' | 'family'
   const [expandedHouseholds, setExpandedHouseholds] = useState(new Set());
   // Rules hide /guestGifts from helpers without canViewGiftAmount.
@@ -69,8 +69,12 @@ export function GuestList({
   const rsvpById = new Map(rsvpEntries.map((entry) => [entry.guest.id, entry]));
   const rsvpActive = rsvpConfig?.enabled === true || rsvpEntries.some((entry) => entry.status !== 'pending');
   const rsvpFor = (guest) => (rsvpActive ? rsvpById.get(guest.id) : undefined);
+  // A family row shows when the parent or any member matches the search.
+  const matchesSearch = (g) => guestMatches(g, searchQuery)
+    || (g.isHouseholdParent && safeGuests.some((m) => m.householdId === g.guestId && m.id !== g.id && guestMatches(m, searchQuery)));
   const visibleGuests = safeGuests.filter((g) => !childIdsHidden.has(g.id)
-    && (!rsvpActive || rsvpFilter === 'all' || rsvpById.get(g.id)?.status === rsvpFilter));
+    && (!rsvpActive || rsvpFilter === 'all' || rsvpById.get(g.id)?.status === rsvpFilter)
+    && matchesSearch(g));
 
   const toggleHousehold = (householdId) => {
     setExpandedHouseholds((prev) => {
@@ -141,19 +145,29 @@ export function GuestList({
               <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="搜尋姓名..."
+                placeholder="搜尋姓名、電話或 email"
+                aria-label="搜尋嘉賓"
                 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:border-indigo-500"
                 value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
+                onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
+            {userRole === 'owner' && guests.length > 0 && (
+              <button
+                type="button"
+                onClick={() => downloadGuestsCsv(safeGuests, mailing?.eventName)}
+                className="ml-3 shrink-0 px-3 py-2 text-sm font-bold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100"
+                title="下載 CSV（Excel／Google Sheets 開得），唔包人情金額"
+              >
+                匯出名單
+              </button>
+            )}
           </div>
           {/* Mobile: card stack — one guest per card, all actions visible inline.
               Desktop: keep the original table layout for power users who want
               density. Both render the same data; only the markup differs. */}
           <div className="md:hidden divide-y divide-slate-100">
             {visibleGuests
-              .filter((g) => g.name.includes(searchQuery))
               .map((guest) => (
                 <GuestCard
                   key={guest.id}
@@ -175,7 +189,7 @@ export function GuestList({
               <div className="text-center py-10 text-slate-400">尚未加入任何嘉賓</div>
             )}
             {guests.length > 0 && visibleGuests.length === 0 && (
-              <div className="text-center py-10 text-slate-600">冇符合呢個回覆狀態嘅嘉賓</div>
+              <div className="text-center py-10 text-slate-600">{searchQuery.trim() ? '搵唔到符合嘅嘉賓' : '冇符合呢個回覆狀態嘅嘉賓'}</div>
             )}
           </div>
 
@@ -193,7 +207,6 @@ export function GuestList({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visibleGuests
-                  .filter((g) => g.name.includes(searchQuery))
                   .map((guest) => (
                     <GuestTableFragment
                       key={guest.id}
@@ -217,7 +230,7 @@ export function GuestList({
               <div className="text-center py-10 text-slate-400">尚未加入任何嘉賓</div>
             )}
             {guests.length > 0 && visibleGuests.length === 0 && (
-              <div className="text-center py-10 text-slate-600">冇符合呢個回覆狀態嘅嘉賓</div>
+              <div className="text-center py-10 text-slate-600">{searchQuery.trim() ? '搵唔到符合嘅嘉賓' : '冇符合呢個回覆狀態嘅嘉賓'}</div>
             )}
           </div>
         </div>
