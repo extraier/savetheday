@@ -974,6 +974,8 @@ export {
   publishGuestExperience,
   saveRsvpSettings,
   saveInvitationTheme,
+  uploadInvitationMedia,
+  saveInvitationContent,
   getGuestPortalBootstrap,
   respondToRsvp,
   saveGuestMessage,

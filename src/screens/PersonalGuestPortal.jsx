@@ -103,6 +103,9 @@ export function PersonalGuestPortal({
   // theme.templateId). A known theme switches to the cover + tabs
   // layout; anything else keeps this single page.
   invitationTemplate = null,
+  // Couple's cover photo, story and music for the themed layout
+  // ({ coverUrl, story, music } from readContent()).
+  invitationContent = null,
 }) {
   const fileInputRef = useRef(null);
   const [enlarged, setEnlarged] = useState(false);
@@ -222,6 +225,9 @@ export function PersonalGuestPortal({
         preview={Boolean(onExitPreview) || rsvpPreview}
         onExitPreview={onExitPreview}
         parts={parts}
+        coverUrl={invitationContent?.coverUrl || null}
+        story={invitationContent?.story || null}
+        music={invitationContent?.music || null}
       />
     );
   }

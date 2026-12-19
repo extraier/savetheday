@@ -158,6 +158,8 @@ export interface DraftInput {
     coverUrl?: unknown;
     coverAlt?: unknown;
   };
+  story?: { title?: unknown; text?: unknown; photos?: unknown };
+  music?: { url?: unknown; title?: unknown } | null;
   hero?: {
     coupleNames?: unknown;
     invitationLine?: unknown;
@@ -257,6 +259,8 @@ export interface PublicProjection {
   schedule: ProjectedScheduleSlot[];
   calendar: ProjectedCalendar;
   messages: ProjectedMessages;
+  story: { title: string; text: string; photos: string[] };
+  music: { url: string; title: string } | null;
 }
 
 const MAX_TEXT = 1000;
@@ -401,6 +405,20 @@ export function projectDraft(draft: DraftInput): PublicProjection | null {
         ? (draft.messages!.thankYouPublishedAt as TimestampLike)
         : null,
     },
+    // Couple media (saveInvitationContent writes it already checked to
+    // this event's folder); publishing re-checks the host and keeps it.
+    story: {
+      title: cleanText(draft.story?.title, 40),
+      text: cleanText(draft.story?.text, 1200),
+      photos: (Array.isArray(draft.story?.photos) ? draft.story!.photos as unknown[] : [])
+        .map(safeHttpsUrl)
+        .filter((u): u is string => Boolean(u))
+        .slice(0, 9),
+    },
+    music: (() => {
+      const url = safeHttpsUrl(draft.music?.url);
+      return url ? { url, title: cleanText(draft.music?.title, 60) } : null;
+    })(),
   };
 }
 

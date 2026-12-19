@@ -23,6 +23,16 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { randomUUID } from 'node:crypto';
+import {
+  MEDIA_LIMITS,
+  mediaFolder,
+  mediaUrl,
+  referencedPaths,
+  sanitizeInvitationContent,
+  sniffMedia,
+} from './invitationMedia.pure';
 
 import {
   OwnershipError,
@@ -216,6 +226,83 @@ export const saveInvitationTheme = onCall({ region: REGION }, async (req) => {
   }
   await batch.commit();
   return { ok: true, templateId };
+});
+
+async function requireCouple(req: { auth?: { uid: string } | undefined; data?: unknown }) {
+  if (!req.auth?.uid) throw new HttpsError('unauthenticated', 'sign in required');
+  const data = (req.data ?? {}) as Record<string, unknown>;
+  const ownerUid = String(data.ownerUid ?? '').trim().slice(0, 128);
+  const eventId = String(data.eventId ?? '').trim().slice(0, 128);
+  if (!ownerUid || !eventId || ownerUid.includes('/') || eventId.includes('/')) {
+    throw new HttpsError('invalid-argument', 'ownerUid and eventId required');
+  }
+  const eventSnap = await eventRef(ownerUid, eventId).get();
+  try {
+    assertOwnerOrCoOwner(eventSnap.data(), ownerUid, req.auth.uid);
+  } catch (err) {
+    if (err instanceof OwnershipError) throw new HttpsError(err.code, err.message);
+    throw err;
+  }
+  return { uid: req.auth.uid, ownerUid, eventId, data };
+}
+
+// Couple uploads a cover/story photo or a music track. The type is read
+// from the bytes; the file gets a random name and a download token (the
+// folder stays closed by storage rules). Nothing is shown to guests until saveInvitationContent.
+export const uploadInvitationMedia = onCall({ region: REGION, memory: '512MiB' }, async (req) => {
+  const { uid, ownerUid, eventId, data } = await requireCouple(req);
+  const base64 = typeof data.base64 === 'string' ? data.base64 : '';
+  const buffer = Buffer.from(base64, 'base64');
+  const sniffed = sniffMedia(buffer);
+  if (!sniffed) throw new HttpsError('invalid-argument', 'unsupported file type');
+  if (buffer.length > MEDIA_LIMITS[sniffed.kind]) {
+    throw new HttpsError('invalid-argument', `file too large (max ${MEDIA_LIMITS[sniffed.kind]} bytes)`);
+  }
+  const path = `${mediaFolder(ownerUid, eventId)}${randomUUID()}.${sniffed.ext}`;
+  const token = randomUUID();
+  const file = getStorage().bucket().file(path);
+  await file.save(buffer, {
+    contentType: sniffed.contentType,
+    metadata: {
+      cacheControl: 'public, max-age=31536000, immutable',
+      metadata: { uploadedByUid: uid, firebaseStorageDownloadTokens: token },
+    },
+    resumable: false,
+    validation: 'crc32c',
+  });
+  const url = mediaUrl(file.bucket.name, path, token);
+  return { ok: true, url, kind: sniffed.kind };
+});
+
+// Saves cover photo, story and music to draft and public together (like
+// the theme), then removes this event's uploaded files nothing uses.
+export const saveInvitationContent = onCall({ region: REGION }, async (req) => {
+  const { ownerUid, eventId, data } = await requireCouple(req);
+  const bucket = getStorage().bucket();
+  const content = sanitizeInvitationContent(data.content, bucket.name, ownerUid, eventId);
+  const batch = db.batch();
+  for (const id of ['draft', 'public'] as const) {
+    batch.set(
+      experienceRef(ownerUid, eventId, id),
+      {
+        schemaVersion: 1,
+        theme: { coverUrl: content.coverUrl },
+        story: content.story,
+        music: content.music,
+        contentUpdatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  }
+  await batch.commit();
+  try {
+    const keep = referencedPaths(content, bucket.name);
+    const [files] = await bucket.getFiles({ prefix: mediaFolder(ownerUid, eventId) });
+    await Promise.all(files.filter((f) => !keep.has(f.name)).map((f) => f.delete({ ignoreNotFound: true })));
+  } catch (err) {
+    console.warn('saveInvitationContent: cleanup skipped', err instanceof Error ? err.message : err);
+  }
+  return { ok: true, content };
 });
 
 // ---------------------------------------------------------------------------

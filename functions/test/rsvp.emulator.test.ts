@@ -19,7 +19,7 @@ type Call = { run: (req: unknown) => Promise<Record<string, unknown>> };
 
 describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
   let db: Firestore;
-  let fns: Record<'respondToRsvp' | 'saveRsvpSettings' | 'getGuestPortalBootstrap' | 'saveInvitationTheme', Call>;
+  let fns: Record<'respondToRsvp' | 'saveRsvpSettings' | 'getGuestPortalBootstrap' | 'saveInvitationTheme' | 'saveInvitationContent', Call>;
 
   const call = (name: keyof typeof fns, uid: string, data: Record<string, unknown> = {}) =>
     fns[name].run({ auth: { uid }, data: { ownerUid, eventId, ...data } });
@@ -33,7 +33,10 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
       throw new Error(`Refusing to run against ${host}`);
     }
     process.env.GCLOUD_PROJECT = PROJECT;
-    if (getApps().length === 0) initializeApp({ projectId: PROJECT });
+    // No storage emulator here: point storage at a closed port so the
+    // unused-file cleanup fails fast (it is best-effort by design).
+    process.env.FIREBASE_STORAGE_EMULATOR_HOST = '127.0.0.1:9';
+    if (getApps().length === 0) initializeApp({ projectId: PROJECT, storageBucket: 'demo-bucket' });
     db = getFirestore();
     fns = (await import('../src/guestExperience')) as unknown as typeof fns;
   });
@@ -121,6 +124,27 @@ describe.skipIf(!RUN)('RSVP on the Firestore emulator', () => {
       .rejects.toMatchObject({ code: 'invalid-argument' });
     expect((await publicRef().get()).data()?.theme?.templateId).toBe('hongbao');
   });
+
+  it('saves invitation photos, story and music for the couple only', async () => {
+    await open();
+    const media = (name: string) =>
+      `https://firebasestorage.googleapis.com/v0/b/demo-bucket/o/${encodeURIComponent(`invitation-public/${ownerUid}/${eventId}/${name}`)}?alt=media&token=0f8b3c1e-2d4a-4b6c-9e8f-a1b2c3d4e5f6`;
+    const content = {
+      coverUrl: media('c.jpg'),
+      story: { title: '我們的故事', text: '喺圖書館識。', photos: [media('p1.jpg'), 'https://example.com/x.jpg'] },
+      music: { url: media('m.mp3'), title: '示範歌' },
+    };
+    await call('saveInvitationContent', 'partner', { content });
+    const pub = (await publicRef().get()).data();
+    expect(pub?.theme?.coverUrl).toBe(media('c.jpg'));
+    expect(pub?.story).toEqual({ title: '我們的故事', text: '喺圖書館識。', photos: [media('p1.jpg')] });
+    expect(pub?.music).toEqual({ url: media('m.mp3'), title: '示範歌' });
+    expect(pub?.rsvp?.enabled).toBe(true);
+    const draft = (await db.doc(`${base}/events/${eventId}/guestExperience/draft`).get()).data();
+    expect(draft?.story?.photos).toEqual([media('p1.jpg')]);
+    await expect(call('saveInvitationContent', 'phone-a', { content: { story: { text: 'x' } } }))
+      .rejects.toMatchObject({ code: 'permission-denied' });
+  }, 60_000);
 
   it('refuses a caller without a guest link, including the owner in preview', async () => {
     await open();

@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { functions } from '../lib/firebase';
 import { useGuestExperience } from '../hooks/useGuestExperience';
 import { INVITATION_THEMES } from '../lib/invitationThemes';
+import { InvitationContentEditor } from './InvitationContentEditor';
 
 const OPTIONS = [
   { id: 'plain', label: '原本版面', description: '一頁過，同而家一樣', swatch: ['#0f172a', '#ffffff'] },
@@ -71,6 +72,9 @@ export function InvitationThemePicker({ currentUser, eventId, onToast }) {
           );
         })}
       </div>
+      {choice !== 'plain' && !loading && !error && (
+        <InvitationContentEditor ownerUid={ownerUid} eventId={eventId} experience={data} onToast={onToast} />
+      )}
     </section>
   );
 }

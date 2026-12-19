@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { CalendarDays, CalendarPlus, Camera, Download, ExternalLink, Heart, Home, MapPin } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CalendarDays, CalendarPlus, Camera, ChevronLeft, ChevronRight, Download, ExternalLink, Heart, Home, MapPin, Music, VolumeX, X } from 'lucide-react';
 import { downloadIcs, googleCalendarUrl, weddingIcs } from '../../lib/invitationCalendar';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -84,6 +85,9 @@ export function InvitationTabs({
   onExitPreview = null,
   parts,
   startOpen = false,
+  coverUrl = null,
+  story = null,
+  music = null,
 }) {
   const [opened, setOpened] = useState(startOpen);
   const [doors, setDoors] = useState(false);
@@ -97,6 +101,7 @@ export function InvitationTabs({
     setDoors(true);
   }
   const [tab, setTab] = useState('home');
+  const hasStory = Boolean(story && (story.text || story.photos?.length));
   const dateLabel = chineseDateLabel(eventDate);
   const calendar = { title: eventName || '婚禮', dateStr: eventDate, timeStr: eventTime, venue: eventVenue, address: eventAddress };
   const ics = weddingIcs({ ...calendar, uid: guest?.qEvent || undefined });
@@ -142,7 +147,26 @@ export function InvitationTabs({
           style={{ background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-ink)' }}
         >
           <div aria-hidden="true" className="inv-frame absolute inset-5 rounded-[2rem] border" style={{ borderColor: 'var(--inv-cover-accent)', opacity: 0.55 }} />
-          <p aria-hidden="true" className="inv-seal text-6xl leading-none" style={{ ...display, color: 'var(--inv-cover-accent)' }}>囍</p>
+          {coverUrl ? (
+            <div className="inv-seal relative mb-2 w-[62%] max-w-[15rem]">
+              <img
+                src={coverUrl}
+                alt="新人相"
+                fetchPriority="high"
+                className="aspect-[4/5] w-full rounded-[1.75rem] object-cover"
+                style={{ boxShadow: '0 18px 40px -18px rgba(0,0,0,.55)', outline: '1px solid var(--inv-cover-accent)', outlineOffset: '6px' }}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-6 left-1/2 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full text-3xl leading-none"
+                style={{ ...display, background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-accent)', border: '1px solid var(--inv-cover-accent)' }}
+              >
+                囍
+              </span>
+            </div>
+          ) : (
+            <p aria-hidden="true" className="inv-seal text-6xl leading-none" style={{ ...display, color: 'var(--inv-cover-accent)' }}>囍</p>
+          )}
           <p className="inv-in mt-8 text-sm tracking-[0.3em]" style={{ '--d': '350ms', color: 'var(--inv-cover-muted)' }}>誠邀 {guest?.name || '閣下'}</p>
           <h1 className="inv-in mt-4 text-[2.5rem] font-bold leading-tight text-balance" style={{ ...display, '--d': '500ms' }}>
             {eventName || '婚禮'}
@@ -177,7 +201,8 @@ export function InvitationTabs({
         </div>
       )}
       {banner}
-      <header className="px-6 pt-8 pb-6 text-center" style={{ background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-ink)' }}>
+      <header className="relative px-6 pt-8 pb-6 text-center" style={{ background: 'var(--inv-cover-bg)', color: 'var(--inv-cover-ink)' }}>
+        {music?.url && <MusicButton url={music.url} title={music.title} />}
         <h1 className="text-2xl font-bold text-balance" style={display}>{eventName || '婚禮'}</h1>
         {dateLabel && <p className="mt-1 text-sm" style={{ color: 'var(--inv-cover-muted)' }}>{dateLabel}{eventTime ? ` · ${eventTime}` : ''}</p>}
       </header>
@@ -282,7 +307,12 @@ export function InvitationTabs({
           </>
         )}
 
-        {tab === 'photos' && <div className="space-y-4">{parts.photos}</div>}
+        {tab === 'photos' && (
+          <div className="space-y-4">
+            {hasStory && <StorySection story={story} display={display} />}
+            {parts.photos}
+          </div>
+        )}
       </main>
 
       <nav
@@ -311,5 +341,103 @@ export function InvitationTabs({
         </ul>
       </nav>
     </div>
+  );
+}
+
+/** Off until the guest taps; the track only downloads then. */
+function MusicButton({ url, title }) {
+  const audio = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => () => audio.current?.pause(), []);
+  async function toggle() {
+    const el = audio.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+      return;
+    }
+    try {
+      await el.play();
+      setPlaying(true);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }
+  const label = playing ? '停止音樂' : `播放音樂${title ? `：${title}` : ''}`;
+  return (
+    <>
+      <audio ref={audio} src={url} preload="none" loop onPause={() => setPlaying(false)} />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={playing}
+        aria-label={label}
+        title={failed ? '播放唔到，請再試' : label}
+        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full border"
+        style={{ borderColor: 'var(--inv-cover-accent)', color: 'var(--inv-cover-accent)' }}
+      >
+        {playing ? <Music className="h-5 w-5 animate-pulse motion-reduce:animate-none" aria-hidden="true" /> : <VolumeX className="h-5 w-5" aria-hidden="true" />}
+      </button>
+    </>
+  );
+}
+
+function StorySection({ story, display }) {
+  const [open, setOpen] = useState(-1);
+  const photos = story.photos || [];
+  useEffect(() => {
+    if (open < 0) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(-1);
+      if (e.key === 'ArrowRight') setOpen((i) => (i + 1) % photos.length);
+      if (e.key === 'ArrowLeft') setOpen((i) => (i - 1 + photos.length) % photos.length);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, photos.length]);
+  return (
+    <section
+      className="rounded-2xl border px-5 py-5"
+      style={{ background: 'var(--inv-card)', borderColor: 'var(--inv-line)' }}
+      aria-labelledby="inv-story-title"
+      data-testid="invitation-story"
+    >
+      <h2 id="inv-story-title" className="text-xl font-bold" style={display}>{story.title || '我們的故事'}</h2>
+      {story.text && <p className="mt-3 whitespace-pre-line text-[15px] leading-7">{story.text}</p>}
+      {photos.length > 0 && (
+        <ul className="mt-4 grid grid-cols-3 gap-1.5">
+          {photos.map((url, i) => (
+            <li key={url}>
+              <button type="button" onClick={() => setOpen(i)} className="block w-full overflow-hidden rounded-lg" aria-label={`睇大第 ${i + 1} 張相`}>
+                <img src={url} alt="" loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open >= 0 && createPortal(
+        <div role="dialog" aria-modal="true" aria-label={`相簿第 ${open + 1} 張，共 ${photos.length} 張`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90">
+          <img src={photos[open]} alt={`相簿第 ${open + 1} 張`} className="max-h-[85svh] max-w-full object-contain" />
+          <button type="button" autoFocus onClick={() => setOpen(-1)} aria-label="閂相" className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white">
+            <X className="h-6 w-6" aria-hidden="true" />
+          </button>
+          {photos.length > 1 && (
+            <>
+              <button type="button" onClick={() => setOpen((i) => (i - 1 + photos.length) % photos.length)} aria-label="上一張" className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white">
+                <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => setOpen((i) => (i + 1) % photos.length)} aria-label="下一張" className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white">
+                <ChevronRight className="h-6 w-6" aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <p className="absolute bottom-4 text-sm text-white/80 tabular-nums">{open + 1} / {photos.length}</p>
+        </div>,
+        document.body,
+      )}
+    </section>
   );
 }

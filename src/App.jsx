@@ -179,6 +179,7 @@ import { WeddingDay } from './screens/WeddingDay';
 import { ChatRoom } from './screens/ChatRoom';
 import { Inbox } from './screens/Inbox';
 import { PersonalGuestPortal } from './screens/PersonalGuestPortal';
+import { readContent as readInvitationContent } from './lib/invitationMedia';
 // 2026-08-13 — InvitationEditor, RedPacketManager already converted
 // to lazy() above.
 
@@ -4702,6 +4703,7 @@ export default function App() {
           }
           onSaveGuestMessage={guest.isGuestMode ? handleSaveGuestMessage : null}
           invitationTemplate={guestExperience?.theme?.templateId || null}
+          invitationContent={guestExperience ? readInvitationContent(guestExperience) : null}
           rsvpConfig={guestExperience?.rsvp || null}
           onSubmitRsvp={guest.isGuestMode ? handleSubmitRsvp : null}
           rsvpPreview={!guest.isGuestMode}
