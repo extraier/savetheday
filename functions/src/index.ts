@@ -973,6 +973,7 @@ export { createGuestShareLink, previewGuestEmails, sendGuestEmails } from './gue
 export {
   publishGuestExperience,
   saveRsvpSettings,
+  saveInvitationTheme,
   getGuestPortalBootstrap,
   respondToRsvp,
   saveGuestMessage,

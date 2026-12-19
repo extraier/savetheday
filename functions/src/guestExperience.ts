@@ -179,6 +179,45 @@ export const saveRsvpSettings = onCall({ region: REGION }, async (req) => {
   return { ok: true };
 });
 
+// Guest invitation look. 'plain' is the original single page; the others
+// use the cover + tabs layout. Written to draft and public together, like
+// the RSVP settings, so a later publish keeps the choice.
+export const INVITATION_TEMPLATES = ['plain', 'hongbao', 'ivory', 'garden'] as const;
+
+export const saveInvitationTheme = onCall({ region: REGION }, async (req) => {
+  if (!req.auth?.uid) {
+    throw new HttpsError('unauthenticated', 'sign in required');
+  }
+  const ownerUid = String(req.data?.ownerUid ?? '').trim().slice(0, 128);
+  const eventId = String(req.data?.eventId ?? '').trim().slice(0, 128);
+  const templateId = String(req.data?.templateId ?? '');
+  if (!ownerUid || !eventId) {
+    throw new HttpsError('invalid-argument', 'ownerUid and eventId required');
+  }
+  if (!(INVITATION_TEMPLATES as readonly string[]).includes(templateId)) {
+    throw new HttpsError('invalid-argument', 'unknown invitation template');
+  }
+  const eventSnap = await eventRef(ownerUid, eventId).get();
+  try {
+    assertOwnerOrCoOwner(eventSnap.data(), ownerUid, req.auth.uid);
+  } catch (err) {
+    if (err instanceof OwnershipError) {
+      throw new HttpsError(err.code, err.message);
+    }
+    throw err;
+  }
+  const batch = db.batch();
+  for (const id of ['draft', 'public'] as const) {
+    batch.set(
+      experienceRef(ownerUid, eventId, id),
+      { schemaVersion: 1, theme: { templateId }, themeUpdatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+  }
+  await batch.commit();
+  return { ok: true, templateId };
+});
+
 // ---------------------------------------------------------------------------
 // 2. getGuestPortalBootstrap — guest-side, minimal profile
 // ---------------------------------------------------------------------------

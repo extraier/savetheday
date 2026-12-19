@@ -4700,7 +4700,8 @@ export default function App() {
               ? guestExperience?.venues?.[0]?.address || null
               : currentEvent?.address || null
           }
-          onSaveGuestMessage={handleSaveGuestMessage}
+          onSaveGuestMessage={guest.isGuestMode ? handleSaveGuestMessage : null}
+          invitationTemplate={guestExperience?.theme?.templateId || null}
           rsvpConfig={guestExperience?.rsvp || null}
           onSubmitRsvp={guest.isGuestMode ? handleSubmitRsvp : null}
           rsvpPreview={!guest.isGuestMode}

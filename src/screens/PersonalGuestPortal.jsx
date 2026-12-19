@@ -18,6 +18,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { RsvpCard } from '../components/guest/RsvpCard';
+import { InvitationTabs } from '../components/guest/InvitationTabs';
+import { invitationTheme } from '../lib/invitationThemes';
 
 // 2026-08-22 — Guest portal additive cards. Three small wins that
 // don't need the full Guest Hub foundation (guestExperience/public
@@ -97,6 +99,10 @@ export function PersonalGuestPortal({
   // on "正在載入您的專屬電子喜帖..." forever.
   linkError = null,
   onRetryLink = null,
+  // Theme id from the published invitation (guestExperience/public
+  // theme.templateId). A known theme switches to the cover + tabs
+  // layout; anything else keeps this single page.
+  invitationTemplate = null,
 }) {
   const fileInputRef = useRef(null);
   const [enlarged, setEnlarged] = useState(false);
@@ -163,6 +169,60 @@ export function PersonalGuestPortal({
     }
     return (
       <div className="text-center mt-20 text-slate-500">正在載入您的專屬電子喜帖...</div>
+    );
+  }
+
+  const theme = invitationTheme(invitationTemplate);
+  if (theme) {
+    const parts = {
+      rsvp: (
+        <div className="empty:hidden">
+          <RsvpCard key={guest.guestId} guest={guest} config={rsvpConfig} onSubmit={onSubmitRsvp} preview={rsvpPreview} />
+        </div>
+      ),
+      entryPass: (
+        <EntryPassCard
+          qrImgUrl={entryQrImgUrl}
+          entryUrl={computedEntryUrl}
+          debugReason={entryQrImgUrl ? null : 'missing link'}
+          alreadyAttended={!!guest.hasAttended}
+          enlarged={enlarged}
+          onEnlarge={() => setEnlarged(true)}
+          onClose={() => setEnlarged(false)}
+          linkCopied={linkCopied}
+          onCopy={handleCopyEntryLink}
+        />
+      ),
+      message: onSaveGuestMessage && guest?.guestId ? (
+        <GuestMessageCard guest={guest} onSave={onSaveGuestMessage} />
+      ) : null,
+      redPacket: <RedPacketCard guest={guest} onRequestRedPacket={onRequestRedPacket} />,
+      photos: (
+        <>
+          <PhotoUploadCard
+            isUploading={isUploading}
+            uploadProgress={uploadProgress}
+            isStorageFull={isStorageFull}
+            fileInputRef={fileInputRef}
+            onUpload={onUpload}
+          />
+          {myPhotos.length > 0 && <MyUploadsGallery photos={myPhotos} onDeletePhoto={onDeletePhoto} />}
+        </>
+      ),
+    };
+    return (
+      <InvitationTabs
+        theme={theme}
+        guest={guest}
+        eventName={eventName}
+        eventDate={eventDate}
+        eventTime={eventTime}
+        eventVenue={eventVenue}
+        eventAddress={eventAddress}
+        preview={Boolean(onExitPreview) || rsvpPreview}
+        onExitPreview={onExitPreview}
+        parts={parts}
+      />
     );
   }
 
