@@ -7,7 +7,11 @@ import { functions } from '../lib/firebase';
  * event's reception directory so helpers can remind the restaurant.
  */
 export function ReceptionAllergySetting({ currentUser, currentEvent, onToast }) {
-  const enabled = currentEvent?.receptionCanSeeAllergies === true;
+  // The settings modal gets a snapshot of the event taken when it
+  // opened, so the prop never changes after a save. Keep the saved
+  // value locally so the box ticks as soon as the call succeeds.
+  const [saved, setSaved] = useState(null);
+  const enabled = saved ?? currentEvent?.receptionCanSeeAllergies === true;
   const [busy, setBusy] = useState(false);
   const ownerUid = currentEvent?.ownerUid || currentUser?.uid;
   const eventId = currentEvent?.id;
@@ -18,6 +22,7 @@ export function ReceptionAllergySetting({ currentUser, currentEvent, onToast }) 
     try {
       const call = httpsCallable(functions, 'setReceptionAllergyVisibility');
       await call({ ownerUid, eventId, enabled: next });
+      setSaved(next);
       onToast?.(next ? '接待處可以睇到過敏資料' : '接待處唔會再睇到過敏資料');
     } catch (err) {
       onToast?.(err?.message || '設定未能儲存');
