@@ -125,3 +125,61 @@ export function findSeatAdmission(input: {
   if (input.ipCount > FIND_SEAT_IP_LIMIT) return 'block';
   return 'allow';
 }
+
+/** Digits of a phone number, without a leading 852 on a long number. */
+export function phoneDigits(phone: unknown): string {
+  const digits = String(phone ?? '').replace(/\D/g, '');
+  return digits.length > 8 && digits.startsWith('852') ? digits.slice(3) : digits;
+}
+
+export const PHONE_SEARCH_MIN_DIGITS = 4;
+export const PHONE_SEARCH_LIMIT = 8;
+
+/**
+ * Guest doc ids whose phone contains the typed digits (at least four).
+ * Only ids come back, so a helper never sees anyone's number.
+ */
+export function matchGuestsByPhone(
+  guests: { id: string; phone?: unknown }[],
+  query: unknown,
+): string[] {
+  const q = phoneDigits(query);
+  if (q.length < PHONE_SEARCH_MIN_DIGITS) return [];
+  return guests
+    .filter((g) => {
+      const p = phoneDigits(g.phone);
+      return p.length > 0 && p.includes(q);
+    })
+    .slice(0, PHONE_SEARCH_LIMIT)
+    .map((g) => g.id);
+}
+
+export const CASH_GIFT_MAX_CENTS = 10_000_000; // HK$100,000
+
+/** A cash 人情 in integer HKD cents: whole dollars, HK$1 to HK$100,000. */
+export function validateCashGiftCents(input: unknown): number | null {
+  if (typeof input !== 'number' || !Number.isInteger(input)) return null;
+  if (input < 100 || input > CASH_GIFT_MAX_CENTS || input % 100 !== 0) return null;
+  return input;
+}
+
+/**
+ * New gift totals after recording (or correcting) a cash 人情. The cash
+ * part replaces any earlier cash entry; an e-red-packet amount stays.
+ * `giftAmount` stays in whole dollars, as the rest of the app reads it.
+ */
+export function cashGiftTotals(
+  previous: { giftAmount?: unknown; hasGifted?: unknown; cashGiftCents?: unknown } | null | undefined,
+  cents: number,
+): { giftAmount: number; cashGiftCents: number; hasGifted: true } {
+  const prevTotal =
+    previous?.hasGifted === true && typeof previous.giftAmount === 'number' && Number.isFinite(previous.giftAmount)
+      ? previous.giftAmount
+      : 0;
+  const prevCash =
+    typeof previous?.cashGiftCents === 'number' && Number.isInteger(previous.cashGiftCents)
+      ? previous.cashGiftCents
+      : 0;
+  const other = Math.max(0, Math.round(prevTotal * 100) - prevCash);
+  return { giftAmount: (other + cents) / 100, cashGiftCents: cents, hasGifted: true };
+}

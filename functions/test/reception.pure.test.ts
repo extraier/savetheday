@@ -72,3 +72,32 @@ describe('reception callables', () => {
     });
   });
 });
+
+describe('check-in desk helpers', () => {
+  it('matches phone digits without +852, spaces, or fewer than four digits', async () => {
+    const { matchGuestsByPhone, phoneDigits } = await import('../src/reception.pure');
+    expect(phoneDigits('+852 9123 4567')).toBe('91234567');
+    const guests = [{ id: 'a', phone: '+852 9123 4567' }, { id: 'b', phone: '6123-4567' }, { id: 'c' }];
+    expect(matchGuestsByPhone(guests, '4567')).toEqual(['a', 'b']);
+    expect(matchGuestsByPhone(guests, '+852 9123 45')).toEqual(['a']);
+    expect(matchGuestsByPhone(guests, '456')).toEqual([]);
+  });
+
+  it('accepts whole-dollar cash gifts in cents only', async () => {
+    const { validateCashGiftCents } = await import('../src/reception.pure');
+    expect(validateCashGiftCents(100000)).toBe(100000);
+    expect(validateCashGiftCents(50)).toBeNull();
+    expect(validateCashGiftCents(100050)).toBeNull();
+    expect(validateCashGiftCents(10_000_100)).toBeNull();
+    expect(validateCashGiftCents('1000')).toBeNull();
+  });
+
+  it('replaces the cash part and keeps an e-red-packet amount', async () => {
+    const { cashGiftTotals } = await import('../src/reception.pure');
+    expect(cashGiftTotals(null, 100000)).toEqual({ giftAmount: 1000, cashGiftCents: 100000, hasGifted: true });
+    expect(cashGiftTotals({ hasGifted: true, giftAmount: 388 }, 50000))
+      .toEqual({ giftAmount: 888, cashGiftCents: 50000, hasGifted: true });
+    expect(cashGiftTotals({ hasGifted: true, giftAmount: 888, cashGiftCents: 50000 }, 80000))
+      .toEqual({ giftAmount: 1188, cashGiftCents: 80000, hasGifted: true });
+  });
+});

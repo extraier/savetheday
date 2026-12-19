@@ -13,6 +13,9 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { receptionDirectoryProjection } from './guestGifts.pure';
 import {
+  cashGiftTotals,
+  matchGuestsByPhone,
+  validateCashGiftCents,
   canUndoCheckIn,
   findSeatQueryError,
   matchLiveGuests,
@@ -267,4 +270,67 @@ export const setReceptionAllergyVisibility = onCall({ cors: true, region: REGION
   }
   if (ops) await batch.commit();
   return { ok: true, enabled, rewritten };
+});
+
+// ---------------------------------------------------------------------------
+// Check-in desk: phone search and cash 人情 in the same step.
+
+/** Owner, co-owner, or a scan helper with 睇人情金額 permission. */
+async function mayRecordGift(uid: string, ownerUid: string, eventId: string): Promise<boolean> {
+  const role = await callerRole(uid, ownerUid, eventId);
+  if (role === 'owner') return true;
+  if (role !== 'helper') return false;
+  const helperSnap = await db.doc(`artifacts/${APP_ID}/users/${ownerUid}/helpers/${uid}`).get();
+  return helperSnap.data()?.perms?.canViewGiftAmount === true;
+}
+
+export const findGuestsByPhone = onCall({ cors: true, region: REGION }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const ownerUid = String(req.data?.ownerUid || '').trim();
+  const eventId = String(req.data?.eventId || '').trim();
+  if (!ownerUid || !eventId) throw new HttpsError('invalid-argument', 'ownerUid and eventId required.');
+  const role = await callerRole(req.auth.uid, ownerUid, eventId);
+  if (!role) throw new HttpsError('permission-denied', 'Not allowed to search this guest list.');
+  const snap = await eventRef(ownerUid, eventId).collection('guests').select('phone').get();
+  const ids = matchGuestsByPhone(
+    snap.docs.map((d) => ({ id: d.id, phone: d.get('phone') })),
+    String(req.data?.query ?? '').slice(0, 40),
+  );
+  return { ids };
+});
+
+export const recordCashGift = onCall({ cors: true, region: REGION }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const { ownerUid, eventId, guestId } = requireIds(req.data || {});
+  const cents = validateCashGiftCents(req.data?.amountCents);
+  if (cents === null) throw new HttpsError('invalid-argument', 'Amount must be whole dollars, HK$1 to HK$100,000.');
+  if (!(await mayRecordGift(req.auth.uid, ownerUid, eventId))) {
+    throw new HttpsError('permission-denied', 'Not allowed to record gifts for this wedding.');
+  }
+
+  const guest = guestRef(ownerUid, eventId, guestId);
+  const gift = eventRef(ownerUid, eventId).collection('guestGifts').doc(guestId);
+  const audit = eventRef(ownerUid, eventId).collection('payments').doc();
+
+  const totals = await db.runTransaction(async (tx) => {
+    const [guestSnap, giftSnap] = await Promise.all([tx.get(guest), tx.get(gift)]);
+    if (!guestSnap.exists) throw new HttpsError('not-found', 'Guest not found.');
+    const before = giftSnap.data() || {};
+    const next = cashGiftTotals(before, cents);
+    tx.set(gift, {
+      ...next,
+      guestId: guestSnap.data()?.guestId || null,
+      lastGiftedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    tx.set(audit, {
+      method: 'cash',
+      guestDocId: guestId,
+      amountCents: cents,
+      previousCashCents: typeof before.cashGiftCents === 'number' ? before.cashGiftCents : null,
+      recordedByUid: req.auth!.uid,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return next;
+  });
+  return { ok: true, giftAmount: totals.giftAmount, cashGiftCents: totals.cashGiftCents };
 });
