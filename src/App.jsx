@@ -221,6 +221,7 @@ import { SignUpPromptModal } from './components/modals/SignUpPromptModal';
 import { ChangePasswordModal } from './components/modals/ChangePasswordModal';
 import { InvitePartnerModal } from './components/modals/InvitePartnerModal';
 import { EventSettingsModal } from './components/modals/EventSettingsModal';
+import { WeddingOverview } from './components/WeddingOverview';
 
 // 2026-09-18 — P13.4.4: Public Find-Seat page renders for
 // unauthenticated visitors when the URL has ?find-seat=... .
@@ -5129,6 +5130,14 @@ export default function App() {
               />
             )}
 
+            {userRole === 'owner' && currentEvent && currentView === 'couple-checklist' && (
+              <WeddingOverview
+                guests={eventGuests}
+                photos={eventPhotos}
+                rsvpEnabled={guestExperience?.rsvp?.enabled === true}
+                onGo={setCurrentView}
+              />
+            )}
             {userRole === 'owner' && currentEvent && currentView === 'couple-checklist' && (
               <CoupleChecklist
                 tasks={eventTasks}
