@@ -22,6 +22,20 @@ export function daysUntil(dateStr, now = Date.now()) {
   return Math.round((Date.UTC(y, m - 1, d) - todayUtc) / 86_400_000);
 }
 
+// The guest cards are shared with the original page and use Tailwind's
+// rose palette. Inside a themed invitation, map those classes onto the
+// theme instead. Green (done / checked-in) keeps its meaning.
+const tint = 'color-mix(in srgb, var(--inv-action) 7%, var(--inv-card))';
+const THEMED_CARDS_CSS = `
+.inv-themed :is(.bg-rose-50,.bg-pink-50,.hover\\:bg-rose-50:hover){background-color:${tint}}
+.inv-themed :is(.border-rose-200,.border-rose-300,.border-pink-200){border-color:var(--inv-line)}
+.inv-themed :is(.border-rose-400,.border-rose-600){border-color:var(--inv-action)}
+.inv-themed :is(.text-rose-500,.text-rose-600,.text-rose-700){color:var(--inv-action)}
+.inv-themed :is(.bg-rose-600,.hover\\:bg-rose-700:hover){background-color:var(--inv-action);color:var(--inv-action-ink)}
+.inv-themed .hover\\:bg-rose-700:hover{filter:brightness(.92)}
+.inv-themed :is(.ring-rose-400,.focus\\:ring-rose-400:focus){--tw-ring-color:var(--inv-action)}
+`;
+
 const TABS = [
   { id: 'home', label: '首頁', Icon: Home },
   { id: 'schedule', label: '日程', Icon: CalendarDays },
@@ -123,7 +137,8 @@ export function InvitationTabs({
         {dateLabel && <p className="mt-1 text-sm" style={{ color: 'var(--inv-cover-muted)' }}>{dateLabel}{eventTime ? ` · ${eventTime}` : ''}</p>}
       </header>
 
-      <main className="px-4 pt-5 space-y-4">
+      <style>{THEMED_CARDS_CSS}</style>
+      <main className="inv-themed px-4 pt-5 space-y-4">
         {tab === 'home' && (
           <>
             <section className="rounded-2xl border p-6 text-center" style={{ background: 'var(--inv-card)', borderColor: 'var(--inv-line)' }}>
