@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -70,6 +70,8 @@ import { ItemComments } from '../components/ItemComments';
 // their own files; their rules live in lib/rundownPure (unit-tested).
 import { HelperPicker } from '../components/HelperPicker';
 import { RundownEntryForm } from '../components/RundownEntryForm';
+import { SupplyExtraFields, SupplyPhotoThumb } from '../components/supplies/SupplyExtraFields';
+import { customSupplyCategories, rundownSlotLabel, supplyMatches } from '../lib/supplyItems';
 import { RundownBulkTools } from '../components/RundownBulkTools';
 import { RundownCategoryManager } from '../components/RundownCategoryManager';
 import { buildCategories } from '../lib/rundownCategories';
@@ -1125,6 +1127,8 @@ const RESOURCE_CATEGORIES = {
 function ResourcesTab({
   people = [],
   items,
+  // Rundown entries, so an item can say which slot it is for.
+  rundown = [],
   onUpsert,
   onDelete,
   onToggle,
@@ -1150,6 +1154,9 @@ function ResourcesTab({
 }) {
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const customCategories = useMemo(() => customSupplyCategories(items, RESOURCE_CATEGORIES), [items]);
+  const rundownById = useMemo(() => new Map((rundown || []).map((e) => [e.id, e])), [rundown]);
   // 2026-08-09 — Track which item's comments panel is open. Same
   // pattern as RundownTab.
   const [openCommentsFor, setOpenCommentsFor] = useState(null);
@@ -1257,18 +1264,23 @@ function ResourcesTab({
   // drag-mode and non-drag-mode rows render the same markup
   // without duplication.
   function ResourceItemBody({ item }) {
+    const slot = item.rundownId ? rundownById.get(item.rundownId) : null;
     return (
-      <div className="flex-grow min-w-0">
+      <div className="flex-grow min-w-0 flex gap-3">
+        <SupplyPhotoThumb src={item.photo} label={item.label} />
+        <div className="min-w-0 flex-1">
         <div
           className={`font-bold ${item.checked ? 'line-through text-slate-500' : 'text-slate-800'}`}
         >
           {item.label}
         </div>
-        {(item.qty || item.assignedToName || item.notes ||
+        {(item.qty || item.assignedToName || item.notes || item.location || slot ||
           (item.assignedHelpers && item.assignedHelpers.length > 0) ||
           item.assignedVendorUid || item.assignedVendorName) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-slate-500">
             {item.qty && <span>數量: <b className="text-slate-700">{item.qty}</b></span>}
+            {item.location && <span>🧳 <b className="text-slate-700">{item.location}</b></span>}
+            {slot && <span>⏰ {rundownSlotLabel(slot)}</span>}
             {item.assignedToName && (
               <span className="inline-flex items-center gap-1">
                 <Users className="w-3 h-3" />
@@ -1305,11 +1317,19 @@ function ResourcesTab({
             {item.notes && <span>📝 {item.notes}</span>}
           </div>
         )}
+        </div>
       </div>
     );
   }
 
   const filtered = useMemo(() => {
+    const byFilter = filterSupplies(items, filter, currentUser);
+    return search.trim()
+      ? byFilter.filter((i) => supplyMatches(i, search, RESOURCE_CATEGORIES))
+      : byFilter;
+  }, [items, filter, currentUser, search]);
+
+  function filterSupplies(items, filter, currentUser) {
     if (filter === 'all') return items || [];
     if (filter === 'todo') return (items || []).filter((i) => !i.checked);
     if (filter === 'mine') return (items || []).filter((i) => i.assignedToId === (currentUser?.uid || ''));
@@ -1317,7 +1337,7 @@ function ResourcesTab({
       (i) => !i.assignedToName && !(i.assignedHelpers && i.assignedHelpers.length > 0),
     );
     return (items || []).filter((i) => (i.category || 'other') === filter);
-  }, [items, filter, currentUser]);
+  }
 
   const unassignedCount = (items || []).filter(
     (i) => !i.assignedToName && !(i.assignedHelpers && i.assignedHelpers.length > 0),
@@ -1357,6 +1377,15 @@ function ResourcesTab({
         大日各項物資 — 點對點交俾兄弟姊妹負責。新增時可以寫埋負責人。
       </p>
 
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="搜尋物資、負責人或者放喺邊"
+        aria-label="搜尋物資"
+        className="w-full p-2.5 rounded-xl border border-slate-300 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-300"
+      />
+
       <div className="flex flex-wrap gap-2">
         <FilterPill active={filter === 'all'} onClick={() => setFilter('all')} label={`全部 (${items?.length || 0})`} />
         <FilterPill active={filter === 'todo'} onClick={() => setFilter('todo')} label={`未完成 (${(items || []).filter((i) => !i.checked).length})`} />
@@ -1374,6 +1403,14 @@ function ResourcesTab({
             active={filter === c}
             onClick={() => setFilter(c)}
             label={`${lbl} (${(items || []).filter((i) => (i.category || 'other') === c).length})`}
+          />
+        ))}
+        {customCategories.map((c) => (
+          <FilterPill
+            key={c}
+            active={filter === c}
+            onClick={() => setFilter(c)}
+            label={`${c} (${(items || []).filter((i) => i.category === c).length})`}
           />
         ))}
         {/* 2026-07-22 — sort mode toggle. Two pills: 加入時間
@@ -1414,6 +1451,8 @@ function ResourcesTab({
         helpers={helpers}
         ownerNames={ownerNames}
         vendors={vendors}
+        rundown={rundown}
+        customCategories={customCategories}
         onSubmit={(d) => onUpsert({ id: `rs-${Date.now()}`, ...d })}
       />
 
@@ -1521,7 +1560,7 @@ function ResourcesTab({
                     )}
                   </SortableRow>
                 ))}
-                {editing && (items || []).some((i) => i.id === editing) && (
+                {editing && list.some((i) => i.id === editing) && (
                   <EditResourceRow
                     people={people}
                     key={editing}
@@ -1529,6 +1568,8 @@ function ResourcesTab({
                     helpers={helpers}
                     ownerNames={ownerNames}
                     vendors={vendors}
+                    rundown={rundown}
+                    customCategories={customCategories}
                     onSave={(updated) => {
                       onUpsert(updated);
                       setEditing(null);
@@ -1617,13 +1658,15 @@ function ResourcesTab({
                 )}
                 </div>
               ))}
-              {editing && (items || []).some((i) => i.id === editing) && (
+              {editing && list.some((i) => i.id === editing) && (
                 <EditResourceRow
                     people={people}
                   key={editing}
                   item={(items || []).find((i) => i.id === editing)}
                   helpers={helpers}
                   ownerNames={ownerNames}
+                  rundown={rundown}
+                  customCategories={customCategories}
                   onSave={(updated) => {
                     onUpsert(updated);
                     setEditing(null);
@@ -1639,7 +1682,9 @@ function ResourcesTab({
 
       {filtered.length === 0 && (
         <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-          {filter === 'todo'
+          {search.trim()
+            ? '搵唔到符合嘅物資'
+            : filter === 'todo'
             ? '全部已經完成喇 ✨'
             : '暫無物資。新增例如「10 個回禮福袋」嘅項目就會喺度出現。'}
         </div>
@@ -1648,18 +1693,42 @@ function ResourcesTab({
   );
 }
 
-function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = [] }) {
+const EMPTY_RESOURCE_DRAFT = {
+  label: '',
+  qty: '',
+  category: 'decor',
+  assignedToName: '',
+  assignedHelpers: [],
+  // 2026-08-09 — vendor assignment for new 物資 items.
+  assignedVendor: null,
+  notes: '',
+  location: '',
+  rundownId: null,
+  photo: null,
+};
+
+function CategoryOptions({ customCategories = [], current }) {
+  const extra = current && !(current in RESOURCE_CATEGORIES) && !customCategories.includes(current) ? [current] : [];
+  return (
+    <>
+      {Object.entries(RESOURCE_CATEGORIES).map(([c, lbl]) => (
+        <option key={c} value={c}>{lbl}</option>
+      ))}
+      {[...customCategories, ...extra].map((c) => (
+        <option key={c} value={c}>{c}</option>
+      ))}
+    </>
+  );
+}
+
+// The form stays open after each item for quick entry. Category, place
+// and the people on it carry over, since a packing run usually fills one
+// case for one person at a time.
+function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = [], rundown = [], customCategories = [] }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({
-    label: '',
-    qty: '',
-    category: 'decor',
-    assignedToName: '',
-    assignedHelpers: [],
-    // 2026-08-09 — vendor assignment for new 物資 items.
-    assignedVendor: null,
-    notes: '',
-  });
+  const [draft, setDraft] = useState(EMPTY_RESOURCE_DRAFT);
+  const [added, setAdded] = useState([]);
+  const labelRef = useRef(null);
 
   if (!open) {
     return (
@@ -1672,13 +1741,44 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
     );
   }
 
+  function submit(event) {
+    event.preventDefault();
+    const label = draft.label.trim();
+    if (!label) return;
+    // 2026-08-09 — flatten VendorPicker value to scalars
+    // before sending to onSubmit.
+    const { assignedVendor, ...rest } = draft;
+    onSubmit({
+      ...rest,
+      label,
+      qty: rest.qty.trim(),
+      notes: rest.notes.trim(),
+      location: rest.location.trim(),
+      checked: false,
+      assignedVendorUid: assignedVendor?.uid || null,
+      assignedVendorName: assignedVendor?.name || null,
+      createdAt: Date.now(),
+    });
+    setAdded((prev) => [label, ...prev].slice(0, 3));
+    setDraft({ ...draft, label: '', qty: '', notes: '', photo: null });
+    labelRef.current?.focus();
+  }
+
+  function close() {
+    setOpen(false);
+    setAdded([]);
+    setDraft(EMPTY_RESOURCE_DRAFT);
+  }
+
   return (
-    <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3">
+    <form onSubmit={submit} className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3">
       <div className="grid grid-cols-12 gap-3">
         <input
+          ref={labelRef}
           type="text"
           required
           autoFocus
+          aria-label="物資名稱"
           placeholder="物資名稱 (例: 10 個回禮福袋)"
           value={draft.label}
           onChange={(e) => setDraft({ ...draft, label: e.target.value })}
@@ -1693,12 +1793,11 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
         />
         <select
           value={draft.category}
+          aria-label="分類"
           onChange={(e) => setDraft({ ...draft, category: e.target.value })}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
-          {Object.entries(RESOURCE_CATEGORIES).map(([c, lbl]) => (
-            <option key={c} value={c}>{lbl}</option>
-          ))}
+          <CategoryOptions customCategories={customCategories} current={draft.category} />
         </select>
         <input
           type="text"
@@ -1721,6 +1820,12 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
             onChange={(av) => setDraft({ ...draft, assignedVendor: av })}
           />
         </div>
+        <SupplyExtraFields
+          value={draft}
+          rundown={rundown}
+          idPrefix="new-resource"
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
         <input
           type="text"
           placeholder="備註 (可選)"
@@ -1729,35 +1834,25 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
           className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
         />
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <p aria-live="polite" className="mr-auto text-xs text-emerald-700">
+          {added.length > 0 && `已加入：${added.join('、')}`}
+        </p>
         <button
-          onClick={() => setOpen(false)}
+          type="button"
+          onClick={close}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {added.length > 0 ? '完成' : '取消'}
         </button>
         <button
-          onClick={() => {
-            if (!draft.label.trim()) return;
-            // 2026-08-09 — flatten VendorPicker value to scalars
-            // before sending to onSubmit.
-            const { assignedVendor, ...rest } = draft;
-            onSubmit({
-              ...rest,
-              checked: false,
-              assignedVendorUid: assignedVendor?.uid || null,
-              assignedVendorName: assignedVendor?.name || null,
-              createdAt: Date.now(),
-            });
-            setDraft({ label: '', qty: '', category: 'decor', assignedToName: '', assignedHelpers: [], assignedVendor: null, notes: '' });
-            setOpen(false);
-          }}
+          type="submit"
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
         >
           新增
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -1770,7 +1865,7 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
  * caller merges it into Firestore via onUpsert. We deliberately
  * re-use the onUpsert path so the save logic stays single-source.
  */
-function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [], onSave, onCancel }) {
+function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [], rundown = [], customCategories = [], onSave, onCancel }) {
   const [label, setLabel] = useState(item.label || '');
   const [qty, setQty] = useState(item.qty || '');
   const [category, setCategory] = useState(item.category || 'other');
@@ -1786,6 +1881,11 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
       : null,
   );
   const [notes, setNotes] = useState(item.notes || '');
+  const [extra, setExtra] = useState({
+    location: item.location || '',
+    rundownId: item.rundownId || null,
+    photo: item.photo || null,
+  });
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
@@ -1806,6 +1906,9 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
         assignedVendorUid: assignedVendor?.uid || null,
         assignedVendorName: assignedVendor?.name || null,
         notes: notes.trim(),
+        location: extra.location.trim(),
+        rundownId: extra.rundownId || null,
+        photo: extra.photo || null,
       });
     } finally {
       setSaving(false);
@@ -1845,12 +1948,11 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
         />
         <select
           value={category}
+          aria-label="分類"
           onChange={(e) => setCategory(e.target.value)}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
-          {Object.entries(RESOURCE_CATEGORIES).map(([c, lbl]) => (
-            <option key={c} value={c}>{lbl}</option>
-          ))}
+          <CategoryOptions customCategories={customCategories} current={category} />
         </select>
         <input
           type="text"
@@ -1873,6 +1975,12 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
             onChange={setAssignedVendor}
           />
         </div>
+        <SupplyExtraFields
+          value={extra}
+          rundown={rundown}
+          idPrefix={`edit-resource-${item.id}`}
+          onChange={(patch) => setExtra((prev) => ({ ...prev, ...patch }))}
+        />
         <input
           type="text"
           placeholder="備註"
@@ -3513,6 +3621,7 @@ export function WeddingDay({
         {active === 'resources' && (
           <ResourcesTab
             items={resources}
+            rundown={rundown}
             people={namedPeople}
             onUpsert={onUpsertResource}
             onDelete={onDeleteResource}
