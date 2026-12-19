@@ -155,6 +155,7 @@ let _adminDb = null;
 // it as internal-only.
 // Public project id (also in the client bundle); not a secret.
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'savetheday-2377a';
+const ADMIN_APP_NAME = 'photo-upload';
 
 export async function __getAdmin__() {
   if (_adminApp) return { auth: _adminAuth, db: _adminDb, firestore: undefined, FieldValue };
@@ -164,7 +165,14 @@ export async function __getAdmin__() {
   // unused CJS namespace exports, so dynamic-import reads like
   // `admin.credential.cert` returned undefined at runtime. Static
   // sub-module imports force the bundler to keep the bindings.
-  if (getApps().length === 0) {
+  // 2026-12-19 — Use our own named app. Importing
+  // functions/src/entitlementResolver.js runs a bare initializeApp() at
+  // load time, which created the default app with no credentials or
+  // project id; the old `getApps().length === 0` guard then skipped
+  // this setup and every guest upload failed verifyIdToken
+  // ("Unable to detect a Project Id") since 2026-12-11.
+  let app = getApps().find((a) => a.name === ADMIN_APP_NAME);
+  if (!app) {
     const sa = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
     // 2026-12-19 — Uploads failed with "Unable to detect a Project Id"
     // when the service account was missing or had no project_id.
@@ -184,12 +192,12 @@ export async function __getAdmin__() {
       hasProjectId: Boolean(credentials && credentials.project_id),
       hasPrivateKey: Boolean(credentials && credentials.private_key),
     });
-    initializeApp({
+    app = initializeApp({
       credential: credentials ? cert(credentials) : applicationDefault(),
       projectId: (credentials && credentials.project_id) || FIREBASE_PROJECT_ID,
-    });
+    }, ADMIN_APP_NAME);
   }
-  _adminApp = getApps()[0];
+  _adminApp = app;
   _adminAuth = getAuth(_adminApp);
   _adminDb = getFirestore(_adminApp);
   return { auth: _adminAuth, db: _adminDb, firestore: undefined, FieldValue };
