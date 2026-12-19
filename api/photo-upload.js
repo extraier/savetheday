@@ -153,6 +153,9 @@ let _adminDb = null;
 // the real firebase-admin init (which requires ADC and would
 // fail in CI). The exported name is double-underscored to flag
 // it as internal-only.
+// Public project id (also in the client bundle); not a secret.
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'savetheday-2377a';
+
 export async function __getAdmin__() {
   if (_adminApp) return { auth: _adminAuth, db: _adminDb, firestore: undefined, FieldValue };
   // 2026-08-13 — H-01: use STATIC sub-module imports above
@@ -162,17 +165,29 @@ export async function __getAdmin__() {
   // `admin.credential.cert` returned undefined at runtime. Static
   // sub-module imports force the bundler to keep the bindings.
   if (getApps().length === 0) {
-    const sa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    const sa = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+    // 2026-12-19 — Uploads failed with "Unable to detect a Project Id"
+    // when the service account was missing or had no project_id.
+    // Name the project explicitly so ID-token checks always work, and
+    // log only the shape of the key (never its content).
+    let credentials = null;
     if (sa) {
       try {
-        const credentials = JSON.parse(sa);
-        initializeApp({ credential: cert(credentials) });
+        credentials = JSON.parse(sa);
       } catch (err) {
         throw new Error(`FIREBASE_SERVICE_ACCOUNT_JSON is set but malformed: ${err.message}`);
       }
-    } else {
-      initializeApp({ credential: applicationDefault() });
     }
+    // eslint-disable-next-line no-console
+    console.log('[photo-upload] admin-init', {
+      serviceAccount: Boolean(credentials),
+      hasProjectId: Boolean(credentials && credentials.project_id),
+      hasPrivateKey: Boolean(credentials && credentials.private_key),
+    });
+    initializeApp({
+      credential: credentials ? cert(credentials) : applicationDefault(),
+      projectId: (credentials && credentials.project_id) || FIREBASE_PROJECT_ID,
+    });
   }
   _adminApp = getApps()[0];
   _adminAuth = getAuth(_adminApp);
