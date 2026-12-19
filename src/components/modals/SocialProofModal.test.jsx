@@ -22,15 +22,15 @@ const submitCall = () => calls.log.find(([n]) => n === 'submitSocialProof');
 describe('SocialProofModal', () => {
   it('sends the wedding the unlock is for', async () => {
     render(<SocialProofModal isOpen onClose={() => {}} ownerUid="o1" eventId="e1" initialType="custom-template" />);
-    fireEvent.change(screen.getByPlaceholderText(/instagram\.com/), { target: { value: 'https://www.instagram.com/stories/x/1' } });
-    fireEvent.submit(screen.getByPlaceholderText(/instagram\.com/).closest('form'));
+    fireEvent.change(screen.getByPlaceholderText('https://www.instagram.com/p/...'), { target: { value: 'https://www.instagram.com/stories/x/1' } });
+    fireEvent.submit(screen.getByPlaceholderText('https://www.instagram.com/p/...').closest('form'));
     await waitFor(() => expect(submitCall()).toBeTruthy());
     expect(submitCall()[1]).toMatchObject({ unlockType: 'custom-template', eventId: 'e1' });
   });
 
   it('asks which wedding when the couple has more than one', async () => {
     render(<SocialProofModal isOpen onClose={() => {}} ownerUid="o1" events={[{ id: 'e1', name: '甲' }, { id: 'e2', name: '乙' }]} />);
-    const url = screen.getByPlaceholderText(/instagram\.com/);
+    const url = screen.getByPlaceholderText('https://www.instagram.com/p/...');
     fireEvent.change(url, { target: { value: 'https://www.instagram.com/p/x' } });
     const send = screen.getByRole('button', { name: /提交社交證明/ });
     expect(send).toBeDisabled();
