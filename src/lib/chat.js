@@ -56,7 +56,17 @@ function inquiryMutableFields({ vendorName, coupleName, eventId }) {
   };
 }
 
-export async function openInquiry({ vendorUid, coupleUid, vendorName, coupleName, eventId }) {
+// Fields a re-open may refresh. Each side only renames itself (the
+// rules enforce this), and a re-open leaves the preview, the
+// timestamp and both unread badges alone.
+export function reopenFields({ selfUid, vendorUid, vendorName, coupleName, eventId }) {
+  if (selfUid && selfUid === vendorUid) return { vendorName: vendorName || '' };
+  const out = { coupleName: coupleName || '' };
+  if (eventId) out.eventId = eventId;
+  return out;
+}
+
+export async function openInquiry({ vendorUid, coupleUid, vendorName, coupleName, eventId, selfUid }) {
   const id = inquiryIdFor(vendorUid, coupleUid);
   const ref = doc(db, COL, id);
   const mutable = inquiryMutableFields({ vendorName, coupleName, eventId });
@@ -72,12 +82,8 @@ export async function openInquiry({ vendorUid, coupleUid, vendorName, coupleName
     });
   } catch (err) {
     if (err?.code !== 'permission-denied') throw err;
-    // Re-opening an existing thread must not zero the other
-    // party's unread badge. Names and the preview are enough.
-    const rest = { ...mutable };
-    delete rest.coupleUnread;
-    delete rest.vendorUnread;
-    await updateDoc(ref, rest);
+    // Re-opening an existing thread: refresh only this side's name.
+    await updateDoc(ref, reopenFields({ selfUid, vendorUid, vendorName, coupleName, eventId }));
   }
   return id;
 }

@@ -314,11 +314,22 @@ match /{path=**}/events/{eventId} {
         );
     }
 
+    // 2026-12-20 — each side may only rename itself. Before, a vendor
+    // could rewrite coupleName/eventId and a couple could rewrite
+    // vendorName on a shared thread.
+    function inquiryOwnSideKeys() {
+      return request.auth.uid == resource.data.vendorUid
+        ? ['vendorName']
+        : ['coupleName', 'eventId'];
+    }
+
     function inquiryPartyUpdateOk() {
       return isSignedIn()
         && isThreadParty(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(inquiryMutableKeys())
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(inquiryOwnSideKeys().concat(['lastMessageAt', 'lastMessagePreview', 'coupleUnread', 'vendorUnread']))
         && (
           request.auth.uid == resource.data.vendorUid
             ? recipientUnreadOk('coupleUnread')
@@ -2204,13 +2215,13 @@ match /{path=**}/events/{eventId} {
           || resource.data.vendorUid == request.auth.uid
           || isAdmin()
         );
-        allow create: if isSignedIn()
-          && request.resource.data.keys().hasAll(['vendorUid', 'coupleUid'])
-          && request.resource.data.vendorUid == request.auth.uid
-          && request.resource.data.coupleUid is string
-          && vendorPlanAllowsQuotes(request.auth.uid);
+        // 2026-12-20 — proposals are written by the submitProposal
+        // callable, which checks the vendor profile and the job. A direct
+        // client create let any account post a quote to any couple.
+        // Only the vendor may edit their own quote text.
+        allow create: if false;
         allow update: if isSignedIn()
-          && isThreadParty(resource.data)
+          && resource.data.vendorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(proposalMutableKeys());
         allow delete: if isSignedIn()
@@ -2238,8 +2249,9 @@ match /{path=**}/events/{eventId} {
           && request.resource.data.vendorUid is string
           && request.resource.data.coupleUid is string
           && request.resource.data.createdAt is timestamp
-          && (request.resource.data.vendorUid == request.auth.uid
-              || request.resource.data.coupleUid == request.auth.uid)
+          && (request.resource.data.coupleUid == request.auth.uid
+              || (request.resource.data.vendorUid == request.auth.uid
+                  && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))))
           && inquiryIdMatchesParties(inquiryId, request.resource.data);
         // Either party can update counters (unread, lastMessageAt, etc).
         // Create keeps request.resource.data (resource is null on a
@@ -2248,11 +2260,7 @@ match /{path=**}/events/{eventId} {
         // and a field allowlist so vendorUid / coupleUid cannot be
         // rewritten to the caller's uid.
         allow update: if inquiryPartyUpdateOk();
-        allow delete: if isAdmin()
-          || (isSignedIn() && (
-            resource.data.vendorUid == request.auth.uid
-            || resource.data.coupleUid == request.auth.uid
-          ));
+        allow delete: if isAdmin();
 
         // Messages subcollection. Same auth shape — either party can
         // read + write messages.
@@ -2319,19 +2327,22 @@ match /{path=**}/events/{eventId} {
         && request.resource.data.vendorUid is string
         && request.resource.data.coupleUid is string
         && request.resource.data.createdAt is timestamp
-        && (request.resource.data.vendorUid == request.auth.uid
-            || request.resource.data.coupleUid == request.auth.uid)
+        // 2026-12-20 — the vendor side must be a registered vendor, so
+        // any account cannot open a thread to a couple under a made-up
+        // business name.
+        && (request.resource.data.coupleUid == request.auth.uid
+            || (request.resource.data.vendorUid == request.auth.uid
+                && exists(/databases/$(database)/documents/vendors/$(request.auth.uid))))
         && inquiryIdMatchesParties(inquiryId, request.resource.data);
       // Create keeps request.resource.data so setDoc on a new thread
       // does not read a null resource (2026-07-28). Update requires
       // the pre-update party and may only touch the mutable fields
       // lib/chat.js writes after the thread exists.
       allow update: if inquiryPartyUpdateOk();
-      allow delete: if isAdmin()
-        || (isSignedIn() && (
-          resource.data.vendorUid == request.auth.uid
-          || resource.data.coupleUid == request.auth.uid
-        ));
+      // 2026-12-20 — one side deleting the thread erased it for the
+      // other side too. No client deletes threads; account deletion
+      // uses the Admin SDK.
+      allow delete: if isAdmin();
 
       // Messages subcollection. Same auth shape.
       match /messages/{messageId} {
@@ -2649,13 +2660,13 @@ match /{path=**}/events/{eventId} {
         || resource.data.vendorUid == request.auth.uid
         || isAdmin()
       );
-      allow create: if isSignedIn()
-        && request.resource.data.keys().hasAll(['vendorUid', 'coupleUid'])
-        && request.resource.data.vendorUid == request.auth.uid
-        && request.resource.data.coupleUid is string
-        && vendorPlanAllowsQuotes(request.auth.uid);
+      // 2026-12-20 — proposals are written by the submitProposal
+      // callable, which checks the vendor profile and the job. A direct
+      // client create let any account post a quote to any couple.
+      // Only the vendor may edit their own quote text.
+      allow create: if false;
       allow update: if isSignedIn()
-        && isThreadParty(resource.data)
+        && resource.data.vendorUid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(proposalMutableKeys());
       allow delete: if isSignedIn()

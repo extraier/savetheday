@@ -65,7 +65,20 @@ describe('openInquiry', () => {
     expect(payload).not.toHaveProperty('vendorUid');
     expect(payload).not.toHaveProperty('coupleUid');
     expect(payload).not.toHaveProperty('createdAt');
-    expect(payload.vendorName).toBe('Vendor');
-    expect(payload.lastMessagePreview).toBe('');
+    expect(payload).toEqual({ coupleName: 'Couple', eventId: 'event-1' });
+  });
+
+  it('a vendor re-open only refreshes the vendor name', async () => {
+    setDoc.mockRejectedValue({ code: 'permission-denied' });
+    updateDoc.mockResolvedValue(undefined);
+    await openInquiry({
+      vendorUid: 'vendor-1',
+      coupleUid: 'couple-1',
+      vendorName: 'Vendor',
+      coupleName: 'Couple',
+      eventId: '',
+      selfUid: 'vendor-1',
+    });
+    expect(updateDoc.mock.calls[0][1]).toEqual({ vendorName: 'Vendor' });
   });
 });

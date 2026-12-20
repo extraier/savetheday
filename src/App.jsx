@@ -4052,6 +4052,7 @@ export default function App() {
         vendorName,
         coupleName,
         eventId: eventId || currentEvent?.id || '',
+        selfUid: user.uid,
       });
       // Find the local copy of the inquiry (may already be in the
       // subscription cache) so ChatRoom has the vendorName/coupleName.
