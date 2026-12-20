@@ -39,6 +39,7 @@ import { useToast } from '../hooks/useToast';
 import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
 import { ReceptionScanner } from './ReceptionScanner';
 import { PhotoDrop } from './PhotoDrop';
+import { HelperPhotoUpload } from '../components/photos/HelperPhotoUpload';
 import { recordTaskStatusUpdate } from '../lib/taskUpdates';
 import { mergeGuestGifts } from '../lib/guestGifts';
 import { requestGuestGiftSplit } from '../lib/splitGuestGifts';
@@ -77,6 +78,9 @@ export function HelperDashboard({
 }) {
   const ownerUid = helperAssignment?.ownerUid;
   const perms = helperAssignment?.perms || {};
+  // 2026-12-20 — one rendered toast for the whole dashboard. The
+  // tasks tab used to keep its own useToast state that nothing drew.
+  const { toast, showToast } = useToast();
 
   // Build the list of tabs from perms. Tasks is the default when
   // canViewChecklist is granted since the whole point of this feature
@@ -163,12 +167,25 @@ export function HelperDashboard({
   // 2026-07-27 collectionGroup migration), so helpers would see an
   // empty photo list and photo uploads would 403. The path now
   // scopes structurally to (owner, event), matching the rules.
-  const { data: photos = [] } = useFirestoreCollection(
-    ownerUid && helperAssignment?.eventId && (perms.canViewPhotos || perms.canUploadPhotos)
-      ? collection(db, 'artifacts', appId, 'users', ownerUid, 'events', helperAssignment.eventId, 'photos')
-      : null,
-    [ownerUid, helperAssignment?.eventId, perms.canViewPhotos, perms.canUploadPhotos],
-  );
+  // 2026-12-20 — an upload-only helper lists only their own uploads
+  // (the rules allow uploadAuthUid == auth.uid for canUploadPhotos).
+  const photosCol = ownerUid && helperAssignment?.eventId
+    ? collection(db, 'artifacts', appId, 'users', ownerUid, 'events', helperAssignment.eventId, 'photos')
+    : null;
+  const photosQuery = !photosCol
+    ? null
+    : perms.canViewPhotos
+      ? photosCol
+      : perms.canUploadPhotos && currentUser?.uid
+        ? query(photosCol, where('uploadAuthUid', '==', currentUser.uid))
+        : null;
+  const { data: photos = [] } = useFirestoreCollection(photosQuery, [
+    ownerUid,
+    helperAssignment?.eventId,
+    perms.canViewPhotos,
+    perms.canUploadPhotos,
+    currentUser?.uid,
+  ]);
 
   // Guests subscription (read-only display).
   // 2026-08-04 — Migrated to event-scoped path; same reason as the
@@ -360,6 +377,7 @@ export function HelperDashboard({
               loading={tasksLoading}
               ownerUid={ownerUid}
               currentUser={currentUser}
+              showToast={showToast}
             />
           )}
           {activeTab === 'bigday' && (
@@ -397,6 +415,14 @@ export function HelperDashboard({
               totalSpent={totalSpent}
             />
           )}
+          {activeTab === 'photos' && perms.canUploadPhotos && (
+            <HelperPhotoUpload
+              ownerUid={ownerUid}
+              eventId={helperAssignment?.eventId || null}
+              user={currentUser}
+              onShowToast={showToast}
+            />
+          )}
           {activeTab === 'photos' && (
             <PhotoDrop
               photos={photos}
@@ -408,6 +434,15 @@ export function HelperDashboard({
           )}
         </div>
       </div>
+      {toast && (
+        <div
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[200] bg-slate-900 text-white px-6 py-3 rounded-full shadow-2xl font-bold pointer-events-none"
+          role="status"
+          aria-live="polite"
+        >
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
@@ -658,8 +693,7 @@ function HelperBigDayTab({
   );
 }
 
-function HelperTasksTab({ tasks, loading, ownerUid, currentUser }) {
-  const { showToast } = useToast();
+function HelperTasksTab({ tasks, loading, ownerUid, currentUser, showToast }) {
   if (loading) {
     return (
       <div className="text-center py-8 text-slate-500">

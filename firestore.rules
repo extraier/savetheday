@@ -1550,7 +1550,11 @@ match /{path=**}/events/{eventId} {
           match /photos/{photoId} {
             allow read: if isOwnerOrAnyCoOwner(ownerUid)
               || hasValidGuestLink(ownerUid, eventId)
-              || hasHelperPerm(ownerUid, eventId, 'canViewPhotos');
+              || hasHelperPerm(ownerUid, eventId, 'canViewPhotos')
+              // 2026-12-20 — an upload-only helper sees just their own
+              // uploads (the client queries uploadAuthUid == auth.uid).
+              || (hasHelperPerm(ownerUid, eventId, 'canUploadPhotos')
+                  && resource.data.get('uploadAuthUid', null) == request.auth.uid);
             allow create: if isSignedIn()
               && (
                 isOwnerOrAnyCoOwner(ownerUid)
