@@ -1872,3 +1872,4 @@ export {
 export { inboundEmail } from './inboundEmail';
 export { onSocialProofSubmitted, onPaymentReceiptSubmitted } from './adminAlerts';
 export { setVenueLink, getVenueSlideshow } from './venueSlideshow';
+export { shotListGet, shotListSave, shotListTick, shotListLink } from './shotList';

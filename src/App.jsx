@@ -246,6 +246,8 @@ const FindSeatPage = lazy(() => import('./screens/FindSeatPage'));
 // venue link (?venue-screen=<token>); no login. Not ?venue=, which
 // vendor invite links already use.
 const VenueSlideshow = lazy(() => import('./screens/VenueSlideshow'));
+// Photographer shot list share link (?shot-list=<token>); no login.
+const ShotListPage = lazy(() => import('./screens/ShotListPage'));
 
 export default function App() {
   // Auth
@@ -4424,6 +4426,15 @@ export default function App() {
   if (typeof window !== 'undefined' && legalNoticeKey(window.location.pathname)) {
     return (
       <LegalNotice page={legalNoticeKey(window.location.pathname)} />
+    );
+  }
+
+  if (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).has('shot-list')) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+        <ShotListPage token={new URLSearchParams(window.location.search).get('shot-list') || ''} />
+      </Suspense>
     );
   }
 

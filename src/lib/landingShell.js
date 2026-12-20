@@ -44,6 +44,8 @@ export function landingShellDecision({
   if (params.has('find-seat')) return { kind: 'app', reason: 'find-seat' };
   // Venue big screen (?venue-screen=<token>), opened without login.
   if (params.has('venue-screen')) return { kind: 'app', reason: 'venue-screen' };
+  // Photographer shot list (?shot-list=<token>), opened without login.
+  if (params.has('shot-list')) return { kind: 'app', reason: 'shot-list' };
   if (parseGuestParams(query.startsWith('?') || query === '' ? query : `?${query}`).isGuestMode) {
     return { kind: 'app', reason: 'guest' };
   }
