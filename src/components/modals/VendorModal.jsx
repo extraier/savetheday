@@ -55,6 +55,7 @@ function VendorInquiryForm({ vendor, currentUser, onClose }) {
         coupleUid,
         vendorName: vendor.name,
         coupleName: name || '匿名客人',
+        selfUid: currentUser?.uid,
       });
       // The couple's brief becomes the first message in the thread.
       // ChatRoom renders this immediately for both parties.

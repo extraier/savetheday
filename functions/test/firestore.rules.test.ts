@@ -326,13 +326,15 @@ describe.skipIf(skipEmulator)('firestore.rules — 13-bug audit regressions', ()
     );
   });
 
-  // FIXED 2026-07-28 — catch-all removed + orphan `}` fixed, this now passes.
-  it('allows a legitimate vendor to create a proposal', async () => {
+  // 2026-12-20 — proposals are written only by the submitProposal
+  // callable (vendor profile, job and quota checks), so even a
+  // legitimate vendor's direct client create is refused.
+  it('refuses a direct proposal create even from the vendor', async () => {
     const coupleUid = 'couple-1';
     const vendorUid = 'vendor-X';
     const db = await asUser(vendorUid);
     // Minimal payload: just the required keys.
-    await assertSucceeds(
+    await assertFails(
       setDoc(
         doc(db, 'artifacts/savetheday-production/users', coupleUid, 'proposals', 'p-1'),
         {
@@ -489,6 +491,13 @@ describe.skipIf(skipEmulator)('firestore.rules — vendorInquiries (chat.js path
     coupleUnread: 0, vendorUnread: 0,
   };
   const inquiryPath = 'artifacts/savetheday-production/vendorInquiries';
+
+  // 2026-12-20 — the vendor side of a new thread must be a registered vendor.
+  beforeEach(async () => {
+    await env!.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'vendors', 'vendor-V'), { name: 'V' });
+    });
+  });
 
   it('vendor can open their own inquiry (auth.uid == vendorUid)', async () => {
     const db = await asUser('vendor-V');
@@ -1345,10 +1354,12 @@ describe.skipIf(skipEmulator)('firestore.rules — helper pendingInvites and cou
     await assertFails(getDoc(doc(pro!, 'vendorPlans', 'vendor-free')));
     const quote = (db: any, uid: string) =>
       setDoc(doc(db, 'proposals', `q-${uid}`), { vendorUid: uid, coupleUid: 'couple-1' });
+    // 2026-12-20 — quotes go through the submitProposal callable, which
+    // applies the 基本版 monthly limit; direct creates are refused for all.
     await assertFails(quote(free!, 'vendor-free'));
-    await assertSucceeds(quote(pro!, 'vendor-pro'));
+    await assertFails(quote(pro!, 'vendor-pro'));
     const none = await asUser('vendor-none');
-    await assertSucceeds(quote(none!, 'vendor-none'));
+    await assertFails(quote(none!, 'vendor-none'));
   });
 });
 
@@ -1603,6 +1614,10 @@ describe.skipIf(skipEmulator)('firestore.rules — 2026-12-07 authz review', () 
   const owner = 'owner-R';
 
   it('rejects an inquiry whose id is not the sorted party pair (thread hijack)', async () => {
+    // A registered vendor, so only the id pairing is under test here.
+    await env!.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'vendors', 'attacker-M'), { name: 'M' });
+    });
     const attacker = await asUser('attacker-M');
     // Attacker tries to own the id the real vendor/couple pair would use.
     await assertFails(setDoc(doc(attacker!, APP, 'vendorInquiries', 'couple-C__vendor-V'), {
