@@ -10,7 +10,7 @@
  *   getPhotoRetention        — couple reads the status for the banner.
  *   extendPhotoRetention     — couple uses the one free extension.
  *
- * Safety: PHOTO_RETENTION_MODE defaults to 'report'. In report mode
+ * Safety: PHOTO_RETENTION_MODE (env, functions/.env) defaults to 'report'. In report mode
  * nothing is emailed, written or deleted; the admin gets a Telegram
  * summary of what live mode would do. Set it to 'live' only after
  * the admin has checked the reports.
@@ -21,7 +21,7 @@
  */
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { defineSecret, defineString } from 'firebase-functions/params';
+import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldPath } from 'firebase-admin/firestore';
@@ -56,7 +56,11 @@ const SMTP_URL = defineSecret('SMTP_URL');
 const SMTP_FROM = defineSecret('SMTP_FROM');
 const APP_BASE_URL = defineSecret('APP_BASE_URL');
 const HMAC_KEY = defineSecret('HMAC_KEY');
-const MODE = defineString('PHOTO_RETENTION_MODE', { default: 'report' });
+// Plain env var, not a deploy param: a param with no value in
+// functions/.env makes the non-interactive CI deploy fail for ALL
+// functions. Going live = commit PHOTO_RETENTION_MODE=live to
+// functions/.env in a PR the admin merges.
+const retentionMode = () => (process.env.PHOTO_RETENTION_MODE || 'report').trim();
 
 const eventRef = (ownerUid: string, eventId: string) =>
   db.collection('artifacts').doc(APP_ID)
@@ -267,7 +271,7 @@ export const dailyPhotoRetentionSweep = onSchedule(
   },
   async () => {
     const now = Date.now();
-    const live = MODE.value().trim() === 'live';
+    const live = retentionMode() === 'live';
     const report: string[] = [];
     let budget = MAX_PHOTO_DELETES_PER_RUN;
     let firstSent = 0;
