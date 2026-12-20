@@ -401,6 +401,21 @@ async function _handler(req, res) {
             isMember = true;
           }
         }
+        // 2026-12-20 — invited helper with the 上傳相片 permission.
+        // Same checks as hasHelperPerm in firestore.rules: active,
+        // invited to THIS event, and canUploadPhotos is true.
+        if (!isMember) {
+          const helperSnap = await admin.db.doc(
+            `artifacts/${APP_ID}/users/${ownerUid}/helpers/${callerUid}`,
+          ).get();
+          if (helperSnap.exists) {
+            const h = helperSnap.data() || {};
+            if (h.status === 'active' && h.eventId === eventId
+              && h.perms && h.perms.canUploadPhotos === true) {
+              isMember = true;
+            }
+          }
+        }
         // Optional: also accept a matching shareToken in the
         // multipart, but only if the link doc exists — we don't
         // create guestLinks from the proxy, only verify them.

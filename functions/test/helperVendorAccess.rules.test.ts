@@ -67,6 +67,7 @@ beforeEach(async () => {
       helperDoc('h-check', { canViewChecklist: true }),
       helperDoc('h-budget', { canViewBudget: true }),
       helperDoc('h-scan', { canScan: true }),
+      helperDoc('h-upload', { canUploadPhotos: true }),
       helperDoc('h-revoked', { canViewChecklist: true }, 'revoked'),
     ]) {
       await setDoc(doc(db, path), data);
@@ -76,6 +77,8 @@ beforeEach(async () => {
     await setDoc(doc(db, `${EV}/tasks/t-revoked/comments/c1`), { authorUid: OWNER, authorRole: 'owner', text: 'x', createdAt: 1 });
     await setDoc(doc(db, `${EV}/tasks/t-revoked/statusUpdates/s1`), { byUid: OWNER, byRole: 'owner', fromStatus: 'todo', toStatus: 'todo', createdAt: 1 });
     await setDoc(doc(db, `${EV}/tasks/t-vendor`), { title: 'c', eventId: EVENT, assignedVendorUid: VENDOR, status: 'done', isCompleted: true });
+    await setDoc(doc(db, `${EV}/photos/mine`), { url: 'https://x', uploaderId: 'h-upload', uploaderName: 'h', createdAt: 1, uploadAuthUid: 'h-upload' });
+    await setDoc(doc(db, `${EV}/photos/guest`), { url: 'https://x', uploaderId: 'g', uploaderName: 'g', createdAt: 1, uploadAuthUid: 'guest-1' });
     await setDoc(doc(db, `${EV}/rundown/r1`), { title: 'r', startTime: '10:00', assignedVendorUid: VENDOR, notes: 'n' });
   });
 });
@@ -139,6 +142,21 @@ describe.skipIf(skip)('helper tabs', () => {
   it('budget-only helper can list tasks; scan-only helper cannot', async () => {
     await assertSucceeds(getDocs(collection(as('h-budget'), `${EV}/tasks`)));
     await assertFails(getDocs(collection(as('h-scan'), `${EV}/tasks`)));
+  });
+});
+
+describe.skipIf(skip)('upload-only helper photos', () => {
+  it('uploads and lists only their own photos', async () => {
+    const db = as('h-upload');
+    await assertSucceeds(addDoc(collection(db, `${EV}/photos`), { url: 'https://x', uploaderId: 'h-upload', uploaderName: 'h', createdAt: 2, uploadAuthUid: 'h-upload' }));
+    await assertSucceeds(getDocs(query(collection(db, `${EV}/photos`), where('uploadAuthUid', '==', 'h-upload'))));
+    await assertFails(getDocs(collection(db, `${EV}/photos`)));
+    await assertFails(getDoc(doc(db, `${EV}/photos/guest`)));
+    await assertFails(addDoc(collection(db, `${EV}/photos`), { url: 'https://x', uploaderId: 'h-upload', uploaderName: 'h', createdAt: 2, uploadAuthUid: 'someone-else' }));
+  });
+
+  it('a helper without the upload permission cannot add photos', async () => {
+    await assertFails(addDoc(collection(as('h-scan'), `${EV}/photos`), { url: 'https://x', uploaderId: 'h-scan', uploaderName: 'h', createdAt: 2, uploadAuthUid: 'h-scan' }));
   });
 });
 

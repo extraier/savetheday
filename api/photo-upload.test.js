@@ -589,6 +589,25 @@ describe('photo-upload proxy — verifyUploadPreferencesToken', () => {
     });
   }
 
+  // 2026-12-20 — helpers with 上傳相片 for this event can upload.
+  for (const [label, helper, status] of [
+    ['an active helper with canUploadPhotos', { status: 'active', eventId: 'ev1', perms: { canUploadPhotos: true } }, 200],
+    ['a helper without canUploadPhotos', { status: 'active', eventId: 'ev1', perms: { canViewPhotos: true } }, 403],
+    ['a revoked helper', { status: 'revoked', eventId: 'ev1', perms: { canUploadPhotos: true } }, 403],
+    ['a helper of another event', { status: 'active', eventId: 'ev-other', perms: { canUploadPhotos: true } }, 403],
+  ]) {
+    it(`returns ${status} for ${label}`, async () => {
+      const helperUid = 'helperUid0000000000000000000';
+      mockState.uidByToken.set('token-helper', helperUid);
+      mockState.guestLinks.set(
+        `artifacts/savetheday-production/users/${DEFAULT_OWNER_UID}/helpers/${helperUid}`,
+        helper,
+      );
+      const { res } = await invokeWithPrefsToken({ prefsToken: undefined, bearerToken: 'token-helper' });
+      expect(res.statusCode).toBe(status);
+    });
+  }
+
   it('rejects a guest caller whose guestLinks doc is expired', async () => {
     const guestUid = 'expiredGuest0000000000000000000';
     mockState.uidByToken.set('token-expired', guestUid);
