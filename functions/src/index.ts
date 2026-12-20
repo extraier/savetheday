@@ -1871,3 +1871,4 @@ export {
 // collections; see firestore.rules.
 export { inboundEmail } from './inboundEmail';
 export { onSocialProofSubmitted, onPaymentReceiptSubmitted } from './adminAlerts';
+export { setVenueLink, getVenueSlideshow } from './venueSlideshow';
