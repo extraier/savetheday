@@ -129,6 +129,7 @@ import { CoupleBudget } from './screens/CoupleBudget';
 import { CoupleJobBoard } from './screens/CoupleJobBoard';
 import { GuestList } from './screens/GuestList';
 import { PhotoDrop } from './screens/PhotoDrop';
+import { PhotoRetentionBanner } from './components/photos/PhotoRetentionBanner';
 // 2026-09-12 — Hermes P13 (seating chart MVP): owner-facing
 // floor plan editor. Linked from the couple-checklist header in
 // P13.1; P13.4 will add a dedicated tab in EventsDashboard.
@@ -5613,6 +5614,14 @@ export default function App() {
                 became dead — no header button or routing path
                 sets `currentView === 'couple-seating'` anymore. */}
 
+            {userRole === 'owner' && currentEvent && currentView === 'photo-drop' && (
+              <PhotoRetentionBanner
+                ownerUid={dataOwnerUid}
+                eventId={currentEvent.id}
+                onUpgrade={() => setShowUpgradeModal(true)}
+                onShowToast={showToast}
+              />
+            )}
             {userRole === 'owner' && currentEvent && currentView === 'photo-drop' && (
               <PhotoDrop
                 photos={eventPhotos}

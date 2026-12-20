@@ -32,6 +32,13 @@ async function eventName(appId: string, uid: string, eventId: unknown): Promise<
   }
 }
 
+export const ADMIN_TELEGRAM_SECRETS = [BOT_TOKEN, CHAT_ID];
+
+/** Best-effort message to the admin's Telegram chat. Callers must list ADMIN_TELEGRAM_SECRETS. */
+export async function sendAdminTelegram(text: string): Promise<void> {
+  return send(text);
+}
+
 async function send(text: string): Promise<void> {
   const token = BOT_TOKEN.value().trim();
   const chatId = CHAT_ID.value().trim();

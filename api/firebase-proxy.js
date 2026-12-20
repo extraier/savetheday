@@ -124,6 +124,9 @@ export default async function handler(req, res) {
     'listPaymentReceipts',
     'getUploadPreferencesToken',
     'recordUploadBytesUsed',
+    // Guest photo retention banner (status + one free extension).
+    'getPhotoRetention',
+    'extendPhotoRetention',
   ]);
   if (!ALLOWED.has(fnName)) {
     return res.status(403).json({
