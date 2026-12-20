@@ -51,7 +51,7 @@ import {
   deleteDoc,
   setLogLevel,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const PROJECT_ID = 'savetheday-p13-rules-test';
 
@@ -106,16 +106,18 @@ async function seedStandardEvent(ctx: RulesTestContext) {
   // The owner doc is required for isOwnerOrAnyCoOwner path (and
   // for hasAnyHelperViewPerm via the helpers subcollection).
   await env.withSecurityRulesDisabled(async (writerCtx) => {
+    const db = writerCtx.firestore();
     // co-owner doc
-    await writerCtx.firestore().doc(
-      `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/coOwners/${CO_OWNER}`,
+    await db.doc(
+      `artifacts/${APP_ID}/users/${OWNER_A}/coOwners/${CO_OWNER}`,
     ).set({ status: 'active' });
 
     // helper A — full perms (canEditGuests is the highest)
-    await writerCtx.firestore().doc(
-      `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+    await db.doc(
+      `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
     ).set({
       status: 'active',
+      eventId: EVENT_ID,
       perms: {
         canScan: true,
         canViewGuestList: true,
@@ -128,10 +130,11 @@ async function seedStandardEvent(ctx: RulesTestContext) {
     });
 
     // helper B — no perms but still active (cannot be a helper of event)
-    await writerCtx.firestore().doc(
-      `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_B}`,
+    await db.doc(
+      `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_B}`,
     ).set({
       status: 'active',
+      eventId: EVENT_ID,
       perms: {
         canScan: false,
         canViewGuestList: false,
@@ -151,12 +154,18 @@ async function seedStandardEvent(ctx: RulesTestContext) {
 
 async function seedAdmin(ctx: RulesTestContext) {
   await env.withSecurityRulesDisabled(async (writerCtx) => {
+    const db = writerCtx.firestore();
     // Admin claim is on the auth token directly, no doc needed.
     // But we need a user doc for owner reads — handled in
     // seedStandardEvent.
   });
   void ctx;
 }
+
+// Every test starts from the same co-owner + helpers (owner-level docs, as the rules expect).
+beforeEach(async () => {
+  if (!skipEmulator) await seedStandardEvent(undefined as unknown as RulesTestContext);
+});
 
 /* ============================ SEATING META ============================ */
 
@@ -193,13 +202,15 @@ describe('seating/{seatingId} meta-doc (P13)', () => {
     // seed
     const adminCtx = env.unauthenticatedContext();
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/coOwners/${CO_OWNER}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/coOwners/${CO_OWNER}`,
       ).set({ status: 'active' });
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: true,
@@ -207,7 +218,7 @@ describe('seating/{seatingId} meta-doc (P13)', () => {
           canEditGuests: false,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seating/main`,
       ).set({
         style: 'chinese', canvasWidth: 1200, canvasHeight: 800,
@@ -223,7 +234,8 @@ describe('seating/{seatingId} meta-doc (P13)', () => {
   it.skipIf(skipEmulator)('HELPER (no perms) CANNOT read seating meta', async () => {
     const adminCtx = env.unauthenticatedContext();
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seating/main`,
       ).set({
         style: 'chinese', canvasWidth: 1200, canvasHeight: 800,
@@ -238,7 +250,8 @@ describe('seating/{seatingId} meta-doc (P13)', () => {
 
   it.skipIf(skipEmulator)('Vendor CANNOT read seating meta (sanitized projection only)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seating/main`,
       ).set({
         style: 'chinese', canvasWidth: 1200, canvasHeight: 800,
@@ -253,10 +266,12 @@ describe('seating/{seatingId} meta-doc (P13)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT write seating meta (style is owner territory)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: true, canViewChecklist: true,
@@ -336,8 +351,9 @@ describe('tables/{tableId} (P13)', () => {
 
   it.skipIf(skipEmulator)('co-owner creates a valid table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/coOwners/${CO_OWNER}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/coOwners/${CO_OWNER}`,
       ).set({ status: 'active' });
     });
     const ctx = env.authenticatedContext(CO_OWNER);
@@ -347,10 +363,12 @@ describe('tables/{tableId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT create a table (owner/co-owner only)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: true, canViewChecklist: true,
@@ -366,10 +384,12 @@ describe('tables/{tableId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper CAN read tables (for drag-drop view)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: true,
@@ -377,7 +397,7 @@ describe('tables/{tableId} (P13)', () => {
           canEditGuests: false,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t-r`,
       ).set(VALID_TABLE);
     });
@@ -403,7 +423,8 @@ describe('tableAssignments/{guestId} (P13)', () => {
 
   it.skipIf(skipEmulator)('owner creates an assignment', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t1`,
       ).set({
         label: 'T-01', shape: 'round', capacity: 10,
@@ -421,10 +442,11 @@ describe('tableAssignments/{guestId} (P13)', () => {
 
   it.skipIf(skipEmulator)('co-owner creates an assignment', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/coOwners/${CO_OWNER}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/coOwners/${CO_OWNER}`,
       ).set({ status: 'active' });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t1`,
       ).set({
         label: 'T-01', shape: 'round', capacity: 10,
@@ -442,10 +464,12 @@ describe('tableAssignments/{guestId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper creates an assignment on a friends table (allowed)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: false,
@@ -453,7 +477,7 @@ describe('tableAssignments/{guestId} (P13)', () => {
           canEditGuests: false,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t-friends`,
       ).set({
         label: 'T-F', shape: 'round', capacity: 10,
@@ -476,10 +500,12 @@ describe('tableAssignments/{guestId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper DENIED to create an assignment on a bride_groom table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: false,
@@ -487,7 +513,7 @@ describe('tableAssignments/{guestId} (P13)', () => {
           canEditGuests: false,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t-bride`,
       ).set({
         label: '主家席', shape: 'round', capacity: 12,
@@ -512,10 +538,12 @@ describe('tableAssignments/{guestId} (P13)', () => {
   it.skipIf(skipEmulator)('helper DENIED to update an assignment the OWNER created', async () => {
     // owner pre-creates the assignment
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: false,
@@ -523,14 +551,14 @@ describe('tableAssignments/{guestId} (P13)', () => {
           canEditGuests: true,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t1`,
       ).set({
         label: 'T-01', shape: 'round', capacity: 10,
         tableCategory: 'friends', x: 0, y: 0, rotation: 0,
         source: 'manual',
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-x`,
       ).set(VALID_ASSIGNMENT);
     });
@@ -544,10 +572,12 @@ describe('tableAssignments/{guestId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper DENIED to delete an assignment', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: false,
@@ -555,14 +585,14 @@ describe('tableAssignments/{guestId} (P13)', () => {
           canEditGuests: true,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t1`,
       ).set({
         label: 'T-01', shape: 'round', capacity: 10,
         tableCategory: 'friends', x: 0, y: 0, rotation: 0,
         source: 'manual',
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-y`,
       ).set(VALID_ASSIGNMENT);
     });
@@ -580,10 +610,12 @@ describe('tableAssignments/{guestId} (P13)', () => {
 describe('floorDecor/{decorId} (P13)', () => {
   it.skipIf(skipEmulator)('owner creates decor; helper reads; vendor denied', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: true,
@@ -591,7 +623,7 @@ describe('floorDecor/{decorId} (P13)', () => {
           canEditGuests: false,
         },
       });
-      await writerCtx.firestore().doc(
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/floorDecor/d-1`,
       ).set({
         kind: 'danceFloor',
@@ -617,10 +649,12 @@ describe('floorDecor/{decorId} (P13)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT write floorDecor', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/helpers/${HELPER_A}`,
+      const db = writerCtx.firestore();
+      await db.doc(
+        `artifacts/${APP_ID}/users/${OWNER_A}/helpers/${HELPER_A}`,
       ).set({
         status: 'active',
+        eventId: EVENT_ID,
         perms: {
           canScan: true, canViewGuestList: true,
           canViewBudget: false, canViewChecklist: true,
@@ -643,7 +677,8 @@ describe('floorDecor/{decorId} (P13)', () => {
 describe('cross-owner isolation (P13)', () => {
   it.skipIf(skipEmulator)('owner-of-event-B has no read access to owner-A tables', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/t1`,
       ).set({
         label: 'T-01', shape: 'round', capacity: 10,
@@ -673,7 +708,8 @@ describe('helper category-scope enforcement (P13.2)', () => {
   it.skipIf(skipEmulator)('helper CAN write assignment for a friends table', async () => {
     // seed table category=friends
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/friends-t`,
       ).set({
         label: 'T-F', shape: 'round', capacity: 8,
@@ -684,9 +720,9 @@ describe('helper category-scope enforcement (P13.2)', () => {
     const ctx = env.authenticatedContext(HELPER_A);
     await assertSucceeds(
       ctx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-x`,
+        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-scope-friends`,
       ).set({
-        guestId: 'guest-x', tableId: 'friends-t', assignedAt: 1700000000000,
+        guestId: 'guest-scope-friends', tableId: 'friends-t', assignedAt: 1700000000000,
         assignedBy: HELPER_A, assignedByRole: 'helper',
       }),
     );
@@ -694,7 +730,8 @@ describe('helper category-scope enforcement (P13.2)', () => {
 
   it.skipIf(skipEmulator)('helper CAN write assignment for a kids table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/kids-t`,
       ).set({
         label: 'T-K', shape: 'round', capacity: 6,
@@ -705,9 +742,9 @@ describe('helper category-scope enforcement (P13.2)', () => {
     const ctx = env.authenticatedContext(HELPER_A);
     await assertSucceeds(
       ctx.firestore().doc(
-        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-y`,
+        `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tableAssignments/guest-scope-kids`,
       ).set({
-        guestId: 'guest-y', tableId: 'kids-t', assignedAt: 1700000000000,
+        guestId: 'guest-scope-kids', tableId: 'kids-t', assignedAt: 1700000000000,
         assignedBy: HELPER_A, assignedByRole: 'helper',
       }),
     );
@@ -715,7 +752,8 @@ describe('helper category-scope enforcement (P13.2)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT write assignment for an elder_family table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/elder-t`,
       ).set({
         label: 'T-E', shape: 'round', capacity: 8,
@@ -736,7 +774,8 @@ describe('helper category-scope enforcement (P13.2)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT write assignment for a bride_groom table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/bg-t`,
       ).set({
         label: 'T-BG', shape: 'round', capacity: 2,
@@ -757,7 +796,8 @@ describe('helper category-scope enforcement (P13.2)', () => {
 
   it.skipIf(skipEmulator)('helper CANNOT write assignment for a ceremony table', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/tables/cer-t`,
       ).set({
         label: 'T-Cer', shape: 'rect', capacity: 4,
@@ -812,7 +852,8 @@ describe('seatingCheckIns collection (P13.3)', () => {
   it.skipIf(skipEmulator)('HELPER can update a seatingCheckIns doc', async () => {
     // Seed as owner, then update timestamp as helper.
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seatingCheckIns/g-z`,
       ).set({
         guestId: 'g-z', tableId: null, scannedAt: 1700000000000,
@@ -829,7 +870,8 @@ describe('seatingCheckIns collection (P13.3)', () => {
 
   it.skipIf(skipEmulator)('HELPER can READ seatingCheckIns (live badge)', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seatingCheckIns/g-r`,
       ).set({
         guestId: 'g-r', tableId: 'friends-t', scannedAt: 1700000000000,
@@ -846,7 +888,8 @@ describe('seatingCheckIns collection (P13.3)', () => {
 
   it.skipIf(skipEmulator)('HELPER cannot DELETE a seatingCheckIns doc', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seatingCheckIns/g-d`,
       ).set({
         guestId: 'g-d', tableId: null, scannedAt: 1700000000000,
@@ -863,7 +906,8 @@ describe('seatingCheckIns collection (P13.3)', () => {
 
   it.skipIf(skipEmulator)('UNAUTHENTICATED cannot read seatingCheckIns', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seatingCheckIns/g-n`,
       ).set({
         guestId: 'g-n', tableId: null, scannedAt: 1700000000000,
@@ -880,7 +924,8 @@ describe('seatingCheckIns collection (P13.3)', () => {
 
   it.skipIf(skipEmulator)('OWNER of event-B has no read access to owner-A seatingCheckIns', async () => {
     await env.withSecurityRulesDisabled(async (writerCtx) => {
-      await writerCtx.firestore().doc(
+      const db = writerCtx.firestore();
+      await db.doc(
         `artifacts/${APP_ID}/users/${OWNER_A}/events/${EVENT_ID}/seatingCheckIns/g-xo`,
       ).set({
         guestId: 'g-xo', tableId: null, scannedAt: 1700000000000,
