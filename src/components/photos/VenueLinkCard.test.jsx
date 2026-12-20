@@ -19,7 +19,7 @@ describe('VenueLinkCard', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<VenueLinkCard ownerUid="o1" eventId="e1" />);
     fireEvent.click(screen.getByRole('button', { name: /開投影連結/ }));
-    await waitFor(() => expect(screen.getByTestId('venue-url')).toHaveTextContent(`?venue=${'T'.repeat(32)}`));
+    await waitFor(() => expect(screen.getByTestId('venue-url')).toHaveTextContent(`?venue-screen=${'T'.repeat(32)}`));
     expect(calls.log[0]).toEqual(['setVenueLink', { ownerUid: 'o1', eventId: 'e1', action: 'create', theme: 'classic' }]);
     fireEvent.click(screen.getByRole('button', { name: /取消連結/ }));
     await waitFor(() => expect(screen.queryByTestId('venue-url')).toBeNull());

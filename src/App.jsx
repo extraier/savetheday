@@ -243,7 +243,8 @@ import { WeddingOverview } from './components/WeddingOverview';
 // when the URL has ?find-seat=...
 const FindSeatPage = lazy(() => import('./screens/FindSeatPage'));
 // Venue slideshow: opened on the venue computer from the couple's
-// venue link (?venue=<token>); no login.
+// venue link (?venue-screen=<token>); no login. Not ?venue=, which
+// vendor invite links already use.
 const VenueSlideshow = lazy(() => import('./screens/VenueSlideshow'));
 
 export default function App() {
@@ -4427,10 +4428,10 @@ export default function App() {
   }
 
   if (typeof window !== 'undefined'
-      && new URLSearchParams(window.location.search).has('venue')) {
+      && new URLSearchParams(window.location.search).has('venue-screen')) {
     return (
       <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0d0c0b' }} />}>
-        <VenueSlideshow token={new URLSearchParams(window.location.search).get('venue') || ''} />
+        <VenueSlideshow token={new URLSearchParams(window.location.search).get('venue-screen') || ''} />
       </Suspense>
     );
   }

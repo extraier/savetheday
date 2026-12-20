@@ -42,6 +42,8 @@ export function landingShellDecision({
   const query = String(search || '');
   const params = new URLSearchParams(query.replace(/^\?/, ''));
   if (params.has('find-seat')) return { kind: 'app', reason: 'find-seat' };
+  // Venue big screen (?venue-screen=<token>), opened without login.
+  if (params.has('venue-screen')) return { kind: 'app', reason: 'venue-screen' };
   if (parseGuestParams(query.startsWith('?') || query === '' ? query : `?${query}`).isGuestMode) {
     return { kind: 'app', reason: 'guest' };
   }
