@@ -8,6 +8,7 @@ import {
 import { auth, db } from '../../lib/firebase';
 import { callFirebaseFn } from '../../lib/firebaseFn';
 import { buildInvitationQr } from '../../lib/invitationQr';
+import { LocalQrImage } from '../LocalQrImage';
 import { buildQrRegenerationUpdate } from '../../lib/qrRegeneration';
 
 // 2026-08-25 — Manus P10: this modal now takes the canonical
@@ -43,7 +44,6 @@ export function QrCodeModal({
 
   const {
     shareUrl,
-    qrCodeImgUrl,
     hasCanonicalContext,
     canonicalOwnerUid,
     canonicalEventId,
@@ -200,8 +200,10 @@ export function QrCodeModal({
 
         {hasCanonicalContext ? (
           <div className="bg-indigo-50 p-6 rounded-3xl border-2 border-indigo-100 my-6 inline-block">
-            <img
-              src={qrCodeImgUrl}
+            <LocalQrImage
+              text={shareUrl}
+              color="#312e81"
+              width={384}
               className="w-48 h-48 mx-auto rounded-xl"
               alt={`${guest.name || '賓客'} 的婚禮入場 QR Code`}
             />

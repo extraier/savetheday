@@ -28,8 +28,8 @@ describe('buildInvitationQr', () => {
     expect(result.shareUrl).toBe(
       `${HOST}/?o=${encodeURIComponent(CANONICAL_OWNER)}&e=${encodeURIComponent(EVENT)}&g=${encodeURIComponent(GUEST)}`,
     );
-    expect(result.qrCodeImgUrl).toContain('api.qrserver.com/v1/create-qr-code/');
-    expect(result.qrCodeImgUrl).toContain(encodeURIComponent(result.shareUrl));
+    // No third-party QR service URL: the QR is drawn in the browser.
+    expect(result).not.toHaveProperty('qrCodeImgUrl');
   });
 
   it('encodes dataOwnerUid, NOT user.uid, when a co-owner opens the modal', () => {
@@ -67,7 +67,7 @@ describe('buildInvitationQr', () => {
     });
     expect(result.hasCanonicalContext).toBe(false);
     expect(result.shareUrl).toBe('');
-    expect(result.qrCodeImgUrl).toBe('');
+    expect(result.shareUrl).toBe('');
   });
 
   it('reports incomplete context when eventId is missing', () => {

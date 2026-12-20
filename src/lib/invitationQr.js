@@ -24,7 +24,6 @@
  *        The selected guest's id. Trimmed.
  * @returns {{
  *   shareUrl: string,
- *   qrCodeImgUrl: string,
  *   hasCanonicalContext: boolean,
  *   canonicalOwnerUid: string,
  *   canonicalEventId: string,
@@ -49,7 +48,6 @@ export function buildInvitationQr({ hostUrl, ownerUid, eventId, guestId }) {
   if (!hasCanonicalContext) {
     return {
       shareUrl: '',
-      qrCodeImgUrl: '',
       hasCanonicalContext: false,
       canonicalOwnerUid,
       canonicalEventId,
@@ -62,13 +60,8 @@ export function buildInvitationQr({ hostUrl, ownerUid, eventId, guestId }) {
     `&e=${encodeURIComponent(canonicalEventId)}` +
     `&g=${encodeURIComponent(canonicalGuestId)}`;
 
-  const qrCodeImgUrl =
-    `https://api.qrserver.com/v1/create-qr-code/` +
-    `?size=250x250&data=${encodeURIComponent(shareUrl)}&color=312e81`;
-
   return {
     shareUrl,
-    qrCodeImgUrl,
     hasCanonicalContext: true,
     canonicalOwnerUid,
     canonicalEventId,

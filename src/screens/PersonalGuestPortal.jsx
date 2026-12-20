@@ -20,6 +20,7 @@ import {
 import { RsvpCard } from '../components/guest/RsvpCard';
 import { InvitationTabs } from '../components/guest/InvitationTabs';
 import { invitationTheme } from '../lib/invitationThemes';
+import { useQrDataUrl } from '../lib/useQrDataUrl';
 
 // 2026-08-22 — Guest portal additive cards. Three small wins that
 // don't need the full Guest Hub foundation (guestExperience/public
@@ -134,9 +135,9 @@ export function PersonalGuestPortal({
       if (!ownerUid || !eventId || !guestId) return '';
       return `${origin}/?o=${ownerUid}&e=${eventId}&g=${guestId}`;
     })();
-  const entryQrImgUrl = computedEntryUrl
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(computedEntryUrl)}&color=0f172a`
-    : '';
+  // Drawn in the browser so the guest's entry link is never sent
+  // to a third-party QR service.
+  const entryQrImgUrl = useQrDataUrl(computedEntryUrl, { color: '#0f172a', width: 400 });
 
   const handleCopyEntryLink = async () => {
     if (!computedEntryUrl) return;
@@ -187,7 +188,7 @@ export function PersonalGuestPortal({
         <EntryPassCard
           qrImgUrl={entryQrImgUrl}
           entryUrl={computedEntryUrl}
-          debugReason={entryQrImgUrl ? null : 'missing link'}
+          debugReason={computedEntryUrl ? null : 'missing link'}
           alreadyAttended={!!guest.hasAttended}
           enlarged={enlarged}
           onEnlarge={() => setEnlarged(true)}
@@ -322,7 +323,7 @@ export function PersonalGuestPortal({
             qrImgUrl={entryQrImgUrl}
             entryUrl={computedEntryUrl}
             debugReason={(() => {
-              if (entryQrImgUrl) return null;
+              if (computedEntryUrl) return null;
               if (!guest.qOwner) return 'missing qOwner';
               if (!guest.qEvent) return 'missing qEvent';
               if (!guest.guestId && !guest.id) return 'missing guestId';
@@ -496,7 +497,7 @@ function EntryPassCard({
         </div>
         <div className="flex items-center gap-3">
           {/* Thumbnail — tap to enlarge. The full QR renders at
-              400x400 via api.qrserver.com; we downscale here so
+              400x400 in the browser; we downscale here so
               the card stays compact on the welcome screen. */}
           <button
             type="button"
