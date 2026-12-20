@@ -196,7 +196,8 @@ const privacyZh = [
     '5. 保留時間',
     [
       '帳戶及婚禮資料會保留至你刪除為止。',
-      '賓客相片會保留至你要求刪除為止。刪除帳戶不會自動刪除已上載到相片伺服器的賓客相片，請電郵我們要求刪除。',
+      '賓客相片會喺婚禮日期後 24 個月自動刪除。刪除前 30 日同 7 日，我們會電郵通知新人，並喺 app 內提示，方便下載。新人可以免費延長保存 12 個月一次；購買「永久存檔」的婚禮不會自動刪除。新人自己上載的相片、故事、相簿同音樂不受影響。',
+      '你亦可以隨時要求提早刪除賓客相片。刪除帳戶不會自動刪除已上載到相片伺服器的賓客相片，請電郵我們要求刪除。',
       '刪除帳戶後，付款收據、金額審計及付款截圖會為會計和法律需要保留，一般為 7 年。收據不會保留賓客姓名。',
     ],
   ],
@@ -270,7 +271,8 @@ const privacyEn = [
     '5. How long we keep it',
     [
       'Account and wedding data is kept until you delete it.',
-      'Guest photos are kept until you ask us to delete them. Deleting an account does not automatically delete guest photos already on the photo server. Please email us to have them deleted.',
+      'Guest photos are deleted automatically 24 months after the wedding date. We email the couple, and show a notice in the app, 30 days and 7 days before, so they can download them. The couple can extend this once, free, by 12 months. Weddings with the Permanent Archive are not deleted automatically. Photos, stories, albums and music the couple uploaded themselves are not affected.',
+      'You can also ask us to delete guest photos earlier at any time. Deleting an account does not automatically delete guest photos already on the photo server. Please email us to have them deleted.',
       'After an account is deleted, payment receipts, amount audit records and payment screenshots are kept for accounting and legal reasons, generally for 7 years. Guest names are not kept in the receipts.',
     ],
   ],

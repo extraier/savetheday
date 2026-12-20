@@ -1712,6 +1712,11 @@ export {
 // _handle_delete_path for the NAS receiver.
 export { mintPhotoDeleteToken } from './photoDeleteToken';
 
+// Guest photos deleted 24 months after the wedding (one free 12-month
+// extension; permanent archive exempt). Report-only until
+// PHOTO_RETENTION_MODE=live. See functions/src/photoRetention.ts
+export { dailyPhotoRetentionSweep, getPhotoRetention, extendPhotoRetention } from './photoRetention';
+
 // 2026-08-12 — Vendor-side comment write via Cloud Function.
 // Vendor/helper chat writes have been silently failing on the
 // vendor's Incognito tab despite the live rules verifying OK on
