@@ -27,6 +27,7 @@ import { NotOnboardedEmailModal } from '../components/modals/NotOnboardedEmailMo
 import { VendorPicker } from '../components/VendorPicker';
 import { TASK_CATEGORIES, VENDOR_CATEGORIES, getTaskCategoryLabel } from '../lib/config';
 import { formatAbsoluteDue, formatLongAbsoluteDue } from '../lib/dueDate';
+import { helperNoTasksHint } from '../lib/rundownPure';
 
 // 2026-07-15 — local helper for the vendor-contact dropdown in
 // the add-task form. Reads VENDOR_CATEGORIES and resolves
@@ -717,6 +718,7 @@ export function CoupleChecklist({
                     {h.displayName || h.name || '(未命名)'}
                     {h.perms?.canScan ? ' · 接待' : ''}
                     {h.perms?.canViewGuestList ? ' · 名冊' : ''}
+                {helperNoTasksHint(h)}
                   </option>
                 ))}
               </select>
@@ -1583,6 +1585,7 @@ function TaskFullEditor({
                 {h.displayName || h.name || '(未命名)'}
                 {h.perms?.canScan ? ' · 接待' : ''}
                 {h.perms?.canViewGuestList ? ' · 名冊' : ''}
+                {helperNoTasksHint(h)}
               </option>
             ))}
             {/* 2026-08-01 — owner (couple) optgroup. Lets couples

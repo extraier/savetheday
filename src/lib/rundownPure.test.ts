@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  helperNoTasksHint,
   canonicalLocation,
   checkTimeDraft,
   collectNameOnlyPeople,
@@ -132,5 +133,13 @@ describe('suggestions', () => {
   it('reuses the existing spelling of a location', () => {
     expect(canonicalLocation(' hotel  ICON ', [{ id: 'a', location: 'Hotel Icon' }])).toBe('Hotel Icon');
     expect(canonicalLocation(' 酒樓 ', [])).toBe('酒樓');
+  });
+});
+
+describe('helperNoTasksHint', () => {
+  it('warns only when the helper lacks the task permission', () => {
+    expect(helperNoTasksHint({ perms: { canScan: true } })).toContain('睇唔到');
+    expect(helperNoTasksHint({ perms: { canViewChecklist: true } })).toBe('');
+    expect(helperNoTasksHint({})).toBe('');
   });
 });

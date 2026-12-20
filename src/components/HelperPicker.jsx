@@ -3,6 +3,7 @@ import {
   assigneeStatus,
   dedupeHelpers,
   helperLabel,
+  helperNoTasksHint,
   helperToAssignee,
   isOwnerId,
   nameOnlyAssignee,
@@ -127,6 +128,7 @@ export function HelperPicker({
               <option key={h.id} value={`h:${h.id}`}>
                 {helperLabel(h)}
                 {h.status !== 'active' ? '  (待接受)' : ''}
+                {helperNoTasksHint(h)}
               </option>
             ))}
           </optgroup>

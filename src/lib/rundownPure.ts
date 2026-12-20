@@ -236,6 +236,16 @@ export function helperLabel(h: HelperDoc): string {
   return h.displayName || h.name || h.email || '?';
 }
 
+/**
+ * Suffix for a helper who could be picked but would never see the item:
+ * assigned work only shows on the helper's 任務／大日 tabs, which need
+ * canViewChecklist.
+ */
+export function helperNoTasksHint(h: { perms?: Record<string, unknown> | null }): string {
+  if (!h?.perms || typeof h.perms !== 'object') return '';
+  return h.perms.canViewChecklist === true ? '' : '（未開任務權限，佢睇唔到）';
+}
+
 export function helperToAssignee(h: HelperDoc): Assignee {
   return { id: h.id, name: helperLabel(h), uid: h.helperUid || '' };
 }

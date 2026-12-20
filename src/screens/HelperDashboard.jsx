@@ -231,7 +231,7 @@ export function HelperDashboard({
   // Resources use the same shape (assignedHelpers array on the
   // resource doc). Same client-side filter applies.
   const rundownPath =
-    ownerUid && helperAssignment?.eventId && currentUser?.uid
+    ownerUid && helperAssignment?.eventId && currentUser?.uid && perms.canViewChecklist
       ? collection(
           db,
           'artifacts',
@@ -257,7 +257,7 @@ export function HelperDashboard({
   }, [allRundown, currentUser?.uid]);
 
   const resourcesPath =
-    ownerUid && helperAssignment?.eventId && currentUser?.uid
+    ownerUid && helperAssignment?.eventId && currentUser?.uid && perms.canViewChecklist
       ? collection(
           db,
           'artifacts',
