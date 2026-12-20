@@ -4,7 +4,7 @@ const { nextIndex, venueUrl } = await import('./venueLink');
 
 describe('venueLink', () => {
   it('builds the venue address', () => {
-    expect(venueUrl('abc', 'https://savetheday.io')).toBe('https://savetheday.io/?venue=abc');
+    expect(venueUrl('abc', 'https://savetheday.io')).toBe('https://savetheday.io/?venue-screen=abc');
     expect(venueUrl(null)).toBe('');
   });
   it('keeps the place when the list refreshes', () => {

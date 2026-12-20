@@ -7,7 +7,7 @@ import { functions } from './firebase';
  * origin is not a web address) still opens on any computer.
  */
 export function venueUrl(token, origin = 'https://savetheday.io') {
-  return token ? `${origin}/?venue=${encodeURIComponent(token)}` : '';
+  return token ? `${origin}/?venue-screen=${encodeURIComponent(token)}` : '';
 }
 
 export const VENUE_THEMES = [

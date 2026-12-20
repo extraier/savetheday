@@ -29,6 +29,7 @@ describe('landingShellDecision', () => {
       landingShellDecision({ search: '?o=owner&e=event&g=guest&token=t' }).reason,
     ).toBe('guest');
     expect(landingShellDecision({ search: '?find-seat=seat-token' }).reason).toBe('find-seat');
+    expect(landingShellDecision({ search: '?venue-screen=screen-token' })).toEqual({ kind: 'app', reason: 'venue-screen' });
     expect(landingShellDecision({ search: '?t=partner-token' }).reason).toBe('partner');
     expect(landingShellDecision({ partnerTokenStashed: true }).reason).toBe('partner');
   });
