@@ -242,6 +242,9 @@ import { WeddingOverview } from './components/WeddingOverview';
 // hit this code). The chunk is ~6 KB gz and is fetched only
 // when the URL has ?find-seat=...
 const FindSeatPage = lazy(() => import('./screens/FindSeatPage'));
+// Venue slideshow: opened on the venue computer from the couple's
+// venue link (?venue=<token>); no login.
+const VenueSlideshow = lazy(() => import('./screens/VenueSlideshow'));
 
 export default function App() {
   // Auth
@@ -2892,6 +2895,9 @@ export default function App() {
     [allPhotos, photoEventId],
   );
 
+  // Photos the couple has not hidden: what any slideshow may show.
+  const shownPhotos = useMemo(() => eventPhotos.filter((p) => !p.hidden), [eventPhotos]);
+
   const totalBudget = currentEvent?.budget || 350000;
   // 2026-07-24 — deduct budget for tasks that are NOT 已確認 (已付款),
   // not just completed ones. Previously only completed tasks with
@@ -4421,6 +4427,15 @@ export default function App() {
   }
 
   if (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).has('venue')) {
+    return (
+      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#0d0c0b' }} />}>
+        <VenueSlideshow token={new URLSearchParams(window.location.search).get('venue') || ''} />
+      </Suspense>
+    );
+  }
+
+  if (typeof window !== 'undefined'
       && new URLSearchParams(window.location.search).has('find-seat')) {
     return (
       <Suspense fallback={
@@ -5601,6 +5616,13 @@ export default function App() {
                 onUpdatePhoto={handleUpdatePhoto}
                 onDeletePhoto={handleDeletePhoto}
                 onShowToast={showToast}
+                guests={eventGuests}
+                onSetMessageHidden={(guestId, hidden) =>
+                  updateDoc(
+                    doc(db, 'artifacts', appId, 'users', dataOwnerUid, 'events', currentEvent.id, 'guests', guestId),
+                    { guestMessageHidden: hidden },
+                  )}
+                venue={{ ownerUid: dataOwnerUid, eventId: currentEvent.id, token: currentEvent.venueLinkToken || null, theme: currentEvent.venueTheme || 'classic' }}
               />
             )}
 
@@ -6354,8 +6376,8 @@ export default function App() {
           "photo popup" and "cannot click X" — this was the cause. */}
       {isFullscreen && (
         <FullscreenSlideshow
-          photos={eventPhotos}
-          currentIndex={currentSlideIndex}
+          photos={shownPhotos}
+          currentIndex={shownPhotos.length ? currentSlideIndex % shownPhotos.length : 0}
           onClose={() => setIsFullscreen(false)}
         />
       )}

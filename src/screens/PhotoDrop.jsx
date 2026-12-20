@@ -12,6 +12,9 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { FREE_TIER_LIMIT_MB } from '../lib/config';
+import { EyeOff as EyeOffIcon, Eye as EyeIcon } from 'lucide-react';
+import { VenueLinkCard } from '../components/photos/VenueLinkCard';
+import { GuestMessagesPanel, messagesOf } from '../components/photos/GuestMessagesPanel';
 import { isAndroidApp } from '../lib/nativeShell';
 // 2026-12-11 — Google Play: no upgrade / payment prompts inside the Android app.
 
@@ -44,7 +47,21 @@ export function PhotoDrop({
   onUpdatePhoto,   // (photoId, { caption?, reactions? }) => Promise<void>
   onDeletePhoto,   // (photoId) => Promise<void>
   onShowToast,     // (msg) => void
+  // Item 8: guests' 「給新人的心意」, hide controls, venue screen link.
+  guests = [],
+  onSetMessageHidden, // (guestId, hidden) => Promise<void>
+  venue = null,       // { ownerUid, eventId, token }
 }) {
+  const [tab, setTab] = useState('photos');
+  const messageCount = useMemo(() => messagesOf(guests).length, [guests]);
+  const togglePhotoHidden = async (photo) => {
+    try {
+      await onUpdatePhoto(photo.id, { hidden: !photo.hidden });
+      onShowToast?.(photo.hidden ? '已重新顯示' : '已隱藏，大螢幕唔會再出');
+    } catch {
+      onShowToast?.('❌ 未能更新，請再試');
+    }
+  };
   // 2026-08-19 — Manus P1.4.a: the entitlement-derived
   // quota flows down from App.jsx (storageQuotaMB), which
   // already converted from the resolver's bytes. If the
@@ -220,8 +237,40 @@ export function PhotoDrop({
         )}
       </div>
 
+      {venue && (
+        <VenueLinkCard
+          key={`${venue.eventId}:${venue.token || ''}`}
+          ownerUid={venue.ownerUid}
+          eventId={venue.eventId}
+          initialToken={venue.token || null}
+          initialTheme={venue.theme || 'classic'}
+          onShowToast={onShowToast}
+        />
+      )}
+
+      <div className="flex gap-2 mb-4" role="tablist" aria-label="相片牆">
+        {[['photos', `相片（${photos.length}）`], ['messages', `心意（${messageCount}）`]].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`min-h-[44px] rounded-full px-5 text-sm font-bold ${tab === id ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'messages' && (
+        <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+          <GuestMessagesPanel guests={guests} onSetHidden={onSetMessageHidden} onShowToast={onShowToast} />
+        </div>
+      )}
+
       {/* Gallery */}
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200" hidden={tab !== 'photos'}>
         {/* Gallery header + filter chips */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
           <h3 className="font-bold text-slate-800 flex items-center gap-2">
@@ -277,6 +326,7 @@ export function PhotoDrop({
                   currentUserUid={currentUserUid}
                   onOpen={() => openPhoto(p)}
                   onToggleReaction={() => handleToggleReaction(p)}
+                  onToggleHidden={onUpdatePhoto ? () => togglePhotoHidden(p) : null}
                 />
               );
             })}
@@ -345,10 +395,11 @@ function PhotoCard({
   currentUserUid,
   onOpen,
   onToggleReaction,
+  onToggleHidden,
 }) {
   return (
     <div
-      className="aspect-square rounded-xl overflow-hidden relative group cursor-pointer shadow-sm bg-slate-100"
+      className={`aspect-square rounded-xl overflow-hidden relative group cursor-pointer shadow-sm bg-slate-100 ${photo.hidden ? 'ring-2 ring-slate-400' : ''}`}
       onClick={onOpen}
       role="button"
       tabIndex={0}
@@ -359,8 +410,26 @@ function PhotoCard({
         data-full-url={photo.url}
         alt={photo.caption || photo.uploaderName || 'upload'}
         loading="lazy"
-        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+        className={`w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ${photo.hidden ? 'opacity-40 grayscale' : ''}`}
       />
+
+      {photo.hidden && (
+        <span className="absolute top-2 left-2 bg-slate-800/85 text-white text-[11px] px-2 py-0.5 rounded-full">已隱藏</span>
+      )}
+      {onToggleHidden && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleHidden();
+          }}
+          className="absolute bottom-2 left-2 w-9 h-9 rounded-full flex items-center justify-center shadow-lg bg-white/90 text-slate-700 hover:bg-white"
+          aria-label={photo.hidden ? '顯示呢張相' : '隱藏呢張相'}
+          title={photo.hidden ? '顯示' : '隱藏（大螢幕唔會出）'}
+        >
+          {photo.hidden ? <EyeIcon className="w-4 h-4" /> : <EyeOffIcon className="w-4 h-4" />}
+        </button>
+      )}
 
       {/* Hover overlay */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3 pointer-events-none">
