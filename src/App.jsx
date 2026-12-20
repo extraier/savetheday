@@ -2006,6 +2006,9 @@ export default function App() {
     };
     if (newStatusId === 'done') {
       update.isCompleted = true;
+    } else if (task.status === 'done' || task.isCompleted) {
+      // Moving a finished task back must clear the tick too.
+      update.isCompleted = false;
     }
     await setDoc(ref, update, { merge: true });
     // 2026-07-19 — also append to the per-task audit trail so the

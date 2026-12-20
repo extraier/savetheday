@@ -147,15 +147,17 @@ match /{path=**}/events/{eventId} {
         // historical doc) no longer crashes the vendor's
         // collectionGroup subscription — it just denies, so the
         // vendor dashboard stays responsive.
+        // 2026-12-20 — helper branch removed. This match also covers
+        // direct reads of nested task docs, and it cannot tell
+        // whether the helper is still active, so a revoked helper kept
+        // reading (and via the update rule, editing) their tasks.
+        // Helpers read through the event-scoped rule, which checks
+        // isActiveHelper.
         match /{path=**}/tasks/{taskId} {
-          allow read: if isSignedIn() && (
-            (resource.data.keys().hasAll(['assignedVendorUid'])
-              && resource.data.assignedVendorUid is string
-              && resource.data.assignedVendorUid == request.auth.uid)
-            || (resource.data.keys().hasAll(['assignedHelperUid'])
-              && resource.data.assignedHelperUid is string
-              && resource.data.assignedHelperUid == request.auth.uid)
-          );
+          allow read: if isSignedIn()
+            && resource.data.keys().hasAll(['assignedVendorUid'])
+            && resource.data.assignedVendorUid is string
+            && resource.data.assignedVendorUid == request.auth.uid;
         }
 
         // 2026-08-09 — collectionGroup FIX for 大日流程 (rundown) and
@@ -1025,7 +1027,7 @@ match /{path=**}/events/{eventId} {
                   && request.resource.data.text is string
                   && request.resource.data.text.size() > 0
                   && request.resource.data.text.size() <= 2000
-                  && request.resource.data.authorRole in ['owner', 'vendor', 'helper']
+                  && request.resource.data.authorRole == 'vendor'
                   && request.resource.data.parentAssignedVendorUid == request.auth.uid
                   // 2026-12-07 — the denormalized field is client
                   // supplied; confirm it against the parent entry so a
@@ -1042,7 +1044,7 @@ match /{path=**}/events/{eventId} {
                   && request.resource.data.text is string
                   && request.resource.data.text.size() > 0
                   && request.resource.data.text.size() <= 2000
-                  && request.resource.data.authorRole in ['owner', 'vendor', 'helper']
+                  && request.resource.data.authorRole == 'helper'
                   && (
                     request.resource.data.parentAssignedHelperUid == request.auth.uid
                       ? hasHelperPerm(ownerUid, eventId, 'canViewChecklist')
@@ -1138,7 +1140,7 @@ match /{path=**}/events/{eventId} {
                   && request.resource.data.text is string
                   && request.resource.data.text.size() > 0
                   && request.resource.data.text.size() <= 2000
-                  && request.resource.data.authorRole in ['owner', 'vendor', 'helper']
+                  && request.resource.data.authorRole == 'vendor'
                   && request.resource.data.parentAssignedVendorUid == request.auth.uid
                   // 2026-12-07 — the denormalized field is client
                   // supplied; confirm it against the parent entry so a
@@ -1155,7 +1157,7 @@ match /{path=**}/events/{eventId} {
                   && request.resource.data.text is string
                   && request.resource.data.text.size() > 0
                   && request.resource.data.text.size() <= 2000
-                  && request.resource.data.authorRole in ['owner', 'vendor', 'helper']
+                  && request.resource.data.authorRole == 'helper'
                   && (
                     request.resource.data.parentAssignedHelperUid == request.auth.uid
                       ? hasHelperPerm(ownerUid, eventId, 'canViewChecklist')
@@ -1269,9 +1271,11 @@ match /{path=**}/events/{eventId} {
               || (isSignedIn()
                 && resource.data.keys().hasAll(['assignedHelperUid'])
                 && resource.data.assignedHelperUid is string
-                && request.auth.uid == resource.data.assignedHelperUid)
+                && request.auth.uid == resource.data.assignedHelperUid
+                && isActiveHelper(ownerUid, eventId))
               || isOwnerOrAnyCoOwner(ownerUid)
-              || hasHelperPerm(ownerUid, eventId, 'canViewChecklist');
+              || hasHelperPerm(ownerUid, eventId, 'canViewChecklist')
+              || hasHelperPerm(ownerUid, eventId, 'canViewBudget');
             allow create, delete: if isOwnerOrAnyCoOwner(ownerUid);
             // 2026-07-15 — vendors may also update tasks where they
             // are the assigned vendor (status / actualCost when they
@@ -1296,6 +1300,7 @@ match /{path=**}/events/{eventId} {
                           && request.resource.data.statusUpdatedByRole == 'vendor')))
               || (isSignedIn()
                   && request.auth.uid == resource.data.assignedHelperUid
+                  && isActiveHelper(ownerUid, eventId)
                   && request.resource.data.diff(resource.data).affectedKeys()
                        .hasOnly(['status', 'statusUpdatedAt', 'statusNote',
                          // 2026-08-31 — Manus P11: helper must
@@ -1333,7 +1338,8 @@ match /{path=**}/events/{eventId} {
                   && exists(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId))
                   && (
                     get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid
-                    || get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                    || (get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                      && isActiveHelper(ownerUid, eventId))
                   )
                 );
               allow create: if isOwner(ownerUid)
@@ -1345,12 +1351,13 @@ match /{path=**}/events/{eventId} {
                   && request.resource.data.text is string
                   && request.resource.data.text.size() > 0
                   && request.resource.data.text.size() <= 2000
-                  && request.resource.data.authorRole in ['owner', 'vendor', 'helper']
                   && exists(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId))
                   && (
-                    get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid
+                    (request.resource.data.authorRole == 'vendor'
+                      && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid)
                     || (
-                      get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                      request.resource.data.authorRole == 'helper'
+                      && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
                       && hasHelperPerm(ownerUid, eventId, 'canViewChecklist')
                     )
                   )
@@ -1370,7 +1377,8 @@ match /{path=**}/events/{eventId} {
                   && exists(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId))
                   && (
                     get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid
-                    || get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                    || (get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                      && isActiveHelper(ownerUid, eventId))
                   )
                 );
               allow create: if (
@@ -1380,12 +1388,13 @@ match /{path=**}/events/{eventId} {
                   isSignedIn()
                   && request.resource.data.byUid == request.auth.uid
                   && request.resource.data.keys().hasAll(['byUid', 'byRole', 'fromStatus', 'toStatus', 'createdAt'])
-                  && request.resource.data.byRole in ['owner', 'vendor', 'helper']
                   && exists(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId))
                   && (
-                    get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid
+                    (request.resource.data.byRole == 'vendor'
+                      && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedVendorUid == request.auth.uid)
                     || (
-                      get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
+                      request.resource.data.byRole == 'helper'
+                      && get(/databases/$(database)/documents/artifacts/$(appId)/users/$(ownerUid)/events/$(eventId)/tasks/$(taskId)).data.assignedHelperUid == request.auth.uid
                       && hasHelperPerm(ownerUid, eventId, 'canViewChecklist')
                     )
                   )

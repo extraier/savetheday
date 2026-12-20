@@ -232,6 +232,9 @@ export function RundownEntryForm({
           onChange={(e) => set({ notes: e.target.value })}
           className={`col-span-12 resize-y ${inputCls}`}
         />
+        <p className="col-span-12 -mt-1 text-xs text-slate-500">
+          指派咗嘅商戶同有任務權限嘅兄弟姊妹都會睇到備註，私人嘢唔好寫喺度。
+        </p>
         <div className="col-span-12 grid grid-cols-1 md:grid-cols-2 gap-3">
           <HelperPicker
             withTasks
