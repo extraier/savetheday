@@ -14,6 +14,12 @@ import { render, screen, within } from '@testing-library/react';
 // 2026-08-25 — P10 component tests run in jsdom with
 // @testing-library/react. Mocks must be registered before the
 // component module is imported.
+// QR is drawn locally by the qrcode package; return the encoded
+// text so tests can check what went into the code.
+vi.mock('qrcode', () => ({
+  default: { toDataURL: async (text) => `data:test,${text}` },
+}));
+
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db, ...parts) => ({ __doc: parts })),
   setDoc: vi.fn(async () => undefined),
@@ -81,7 +87,7 @@ describe('QrCodeModal — canonical context wiring (P10)', () => {
     expect(panelQueries.getByText(new RegExp(`Event ID: ${EVENT}`))).toBeTruthy();
   });
 
-  it('renders the QR image when canonical context is complete', () => {
+  it('renders the QR image when canonical context is complete', async () => {
     render(
       <QrCodeModal
         guest={GUEST}
@@ -93,9 +99,10 @@ describe('QrCodeModal — canonical context wiring (P10)', () => {
         onCopy={() => {}}
       />,
     );
-    const img = screen.getByAltText(/王小明.*QR Code/);
+    const img = await screen.findByAltText(/王小明.*QR Code/, { selector: 'img' });
     expect(img).toBeTruthy();
-    expect(img.getAttribute('src')).toContain('api.qrserver.com/v1/create-qr-code/');
+    expect(img.getAttribute('src')).toMatch(/^data:/);
+    expect(img.getAttribute('src')).not.toContain('qrserver');
     expect(img.getAttribute('src')).toContain(encodeURIComponent(CANONICAL_OWNER));
     expect(img.getAttribute('src')).toContain(encodeURIComponent(EVENT));
     expect(img.getAttribute('src')).toContain(encodeURIComponent(GUEST.guestId));
@@ -160,7 +167,7 @@ describe('QrCodeModal — canonical context wiring (P10)', () => {
     ).toBe(true);
   });
 
-  it('does NOT use window.__ownerUid (the modal now ignores the legacy global)', () => {
+  it('does NOT use window.__ownerUid (the modal now ignores the legacy global)', async () => {
     // A co-owner who accidentally still had a stale window global
     // pointing at their own UID must NOT influence the QR. The
     // explicit ownerUid prop is the single source of truth.
@@ -179,7 +186,7 @@ describe('QrCodeModal — canonical context wiring (P10)', () => {
       />,
     );
 
-    const img = screen.getByAltText(/王小明.*QR Code/);
+    const img = await screen.findByAltText(/王小明.*QR Code/, { selector: 'img' });
     expect(img.getAttribute('src')).toContain(encodeURIComponent(CANONICAL_OWNER));
     expect(img.getAttribute('src')).not.toContain('co-owner-stale-uid');
     expect(img.getAttribute('src')).toContain(encodeURIComponent(EVENT));

@@ -1,8 +1,9 @@
 import { Heart } from 'lucide-react';
 import { getTemplate } from './templates';
+import { LocalQrImage } from '../LocalQrImage';
 
 // Default sizes match the existing PersonalGuestPortal card (max-w-md ≈ 448px).
-// QR is generated client-side via api.qrserver.com — no Cloud Function needed for preview.
+// QR is drawn in the browser (LocalQrImage) — the guest link never leaves the device.
 const QR_SIZE = 180;
 
 export function InvitationCard({
@@ -130,8 +131,10 @@ export function InvitationCard({
             className="inline-block bg-white/95 p-3 rounded-2xl mt-4"
             style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.15)' }}
           >
-            <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=${QR_SIZE}x${QR_SIZE}&data=${encodeURIComponent(shareUrl)}&color=312e81&bgcolor=ffffff`}
+            <LocalQrImage
+              text={shareUrl}
+              color="#312e81"
+              width={QR_SIZE * 2}
               alt="QR code"
               className="rounded-lg"
               style={{ width: QR_SIZE, height: QR_SIZE }}
