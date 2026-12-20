@@ -16,6 +16,8 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Camera as ShotIcon } from 'lucide-react';
+import { ShotListTab } from '../components/shots/ShotListTab';
 import {
   Clock,
   ClipboardList,
@@ -98,6 +100,7 @@ const SUB_TABS = [
   { id: 'resources', label: '物資分配', Icon: Package },
   { id: 'teaCeremony', label: '敬茶・影相', Icon: Coffee },
   { id: 'playlist', label: '歌單建議', Icon: Music2 },
+  { id: 'shots', label: '攝影清單', Icon: ShotIcon },
 ];
 
 function SubTabBar({ active, onChange }) {
@@ -3676,6 +3679,9 @@ export function WeddingDay({
             // the day (e.g. 志明 handles 夫家 group).
             ownerNames={ownerNames}
           />
+        )}
+        {active === 'shots' && (
+          <ShotListTab ownerUid={ownerUid} eventId={eventId} rundown={rundown} showToast={showToast} />
         )}
         {active === 'playlist' && (
           <PlaylistTab
