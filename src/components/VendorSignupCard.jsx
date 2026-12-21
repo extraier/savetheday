@@ -31,7 +31,7 @@
 import { useState } from 'react';
 import { Briefcase, Mail, Lock, Loader2, Globe } from 'lucide-react';
 import { evaluatePassword, PASSWORD_RULES } from '../lib/passwordValidation';
-import { readUiLang, writeUiLang } from '../lib/uiLang';
+import { readUiLang, setUiLang } from '../lib/uiLang';
 import { authErrorMessage, withAuthTimeout } from '../lib/authErrorMessage';
 import { stashVendorSignupName } from '../lib/vendorOnboarding';
 import { isAndroidApp } from '../lib/nativeShell';
@@ -129,7 +129,7 @@ export function VendorSignupCard({ onGoogleLogin, onEmailRegister, onBack, invit
   const [lang, setLang] = useState(readUiLang);
   const t = STRINGS[lang];
   const chooseLang = (next) => {
-    writeUiLang(next);
+    setUiLang(next);
     setLang(next);
   };
   const [displayName, setDisplayName] = useState('');

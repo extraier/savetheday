@@ -72,3 +72,24 @@ export function tabsForRole(
 
   return [];
 }
+
+// English tab names (same emoji prefix, so TabNav's icon handling still works).
+const TAB_LABEL_EN: Record<string, string> = {
+  '📋 籌備清單': '📋 Checklist',
+  '📅 Big Day': '📅 Big Day',
+  '💰 預算管理': '💰 Budget',
+  '🔍 商戶指南': '🔍 Vendors',
+  '🆘 徵求報價': '🆘 Get quotes',
+  '🎟️ 嘉賓與座位': '🎟️ Guests & seating',
+  '🧧 電子人情': '🧧 Red packets',
+  '📸 互動相片牆': '📸 Photo wall',
+  '⚙️ 婚禮設定': '⚙️ Wedding settings',
+  '📷 掃描 QR Code': '📷 Scan QR code',
+  '📋 查閱名單': '📋 Guest list',
+  '💼 接單大堂': '💼 Jobs',
+  '👤 管理專頁': '👤 My page',
+};
+
+export function tabLabel(label: string, lang: string): string {
+  return lang === 'en' ? TAB_LABEL_EN[label] ?? label : label;
+}

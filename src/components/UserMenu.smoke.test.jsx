@@ -214,4 +214,14 @@ describe('UserMenu', () => {
     );
     expect(container.firstChild).toBeNull();
   });
+
+  it('switches the menu to English and back from the language row', () => {
+    render(<UserMenu user={baseUser} onOpenProfile={() => {}} onUpgrade={() => {}} />);
+    fireEvent.click(screen.getByTestId('user-menu-trigger'));
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(screen.getByText('My profile')).toBeTruthy();
+    expect(screen.getByText('Log out')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '中文' }));
+    expect(screen.getByText('我的資料')).toBeTruthy();
+  });
 });

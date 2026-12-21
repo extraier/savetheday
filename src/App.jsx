@@ -195,6 +195,7 @@ import { PurchaseModal } from './components/PurchaseModal';
 import { publicPhotoUrl } from './lib/photoUrl';
 import { SocialProofModal } from './components/modals/SocialProofModal';
 import { UserMenu } from './components/UserMenu';
+import { useUiLang } from './lib/uiLang';
 import { ProjectHeader } from './components/ProjectHeader';
 import { EventRenameModal } from './components/modals/EventRenameModal';
 import { PaymentModal } from './components/modals/PaymentModal';
@@ -251,6 +252,8 @@ const VenueSlideshow = lazy(() => import('./screens/VenueSlideshow'));
 const ShotListPage = lazy(() => import('./screens/ShotListPage'));
 
 export default function App() {
+  // UI language for the app shell (header buttons); guest pages stay Chinese.
+  const { t: tl } = useUiLang();
   // Auth
   const {
     user,
@@ -4844,12 +4847,12 @@ export default function App() {
                       <button
                         onClick={() => setShowHelperManager(true)}
                         className="flex items-center gap-1 text-sm font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 sm:px-3 py-1.5 rounded-lg border border-indigo-200 transition-colors flex-shrink-0"
-                        title="管理兄弟姊妹 (邀請、權限、撤銷)"
-                        aria-label="管理兄弟姊妹"
+                        title={tl('管理兄弟姊妹 (邀請、權限、撤銷)', 'Manage helpers (invite, permissions, remove)')}
+                        aria-label={tl('管理兄弟姊妹', 'Manage helpers')}
                       >
                         <Users className="w-4 h-4" />
-                        <span className="sm:hidden">兄弟</span>
-                        <span className="hidden sm:inline">兄弟姊妹</span>
+                        <span className="sm:hidden">{tl('兄弟', 'Helpers')}</span>
+                        <span className="hidden sm:inline">{tl('兄弟姊妹', 'Helpers')}</span>
                       </button>
                     )}
                     {/* 2026-07-26 — Co-owners (couples/partners). Sits
@@ -4863,12 +4866,12 @@ export default function App() {
                       <button
                         onClick={() => setShowInvitePartner(true)}
                         className="flex items-center gap-1 text-sm font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2 sm:px-3 py-1.5 rounded-lg border border-rose-200 transition-colors flex-shrink-0"
-                        title="邀請另一半共同管理婚禮"
-                        aria-label="邀請另一半"
+                        title={tl('邀請另一半共同管理婚禮', 'Invite your partner to plan together')}
+                        aria-label={tl('邀請另一半', 'Invite partner')}
                       >
                         <Heart className="w-4 h-4" />
-                        <span className="sm:hidden">另一半</span>
-                        <span className="hidden sm:inline">邀請另一半</span>
+                        <span className="sm:hidden">{tl('另一半', 'Partner')}</span>
+                        <span className="hidden sm:inline">{tl('邀請另一半', 'Invite partner')}</span>
                       </button>
                     )}
                     {/* 2026-07-19 — helper pill: visible whenever the
@@ -4887,10 +4890,10 @@ export default function App() {
                             ? 'text-amber-700 bg-amber-100 border-amber-300'
                             : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200'
                         }`}
-                        title="切換到助手控制台"
-                        aria-label="助手控制台"
+                        title={tl('切換到助手控制台', 'Switch to helper console')}
+                        aria-label={tl('助手控制台', 'Helper console')}
                       >
-                        🤝<span className="ml-1"><span className="sm:hidden">助手</span><span className="hidden sm:inline">助手控制台</span></span>
+                        🤝<span className="ml-1"><span className="sm:hidden">{tl('助手', 'Helper')}</span><span className="hidden sm:inline">{tl('助手控制台', 'Helper console')}</span></span>
                       </button>
                     )}
                     {/* 2026-07-22 — Back-to-總大堂 button. Lives in
@@ -4912,12 +4915,12 @@ export default function App() {
                           setActiveVenue('');
                         }}
                         className="flex items-center gap-1 text-sm font-bold text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 px-2 sm:px-3 py-1.5 rounded-lg border border-rose-200 transition-colors flex-shrink-0"
-                        title="返回 Save The Day · 總大堂"
-                        aria-label="返回 Save The Day · 總大堂"
+                        title={tl('返回 Save The Day · 總大堂', 'Back to Save The Day · lobby')}
+                        aria-label={tl('返回 Save The Day · 總大堂', 'Back to Save The Day · lobby')}
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        <span className="sm:hidden">返回</span>
-                        <span className="hidden sm:inline">返回總大堂</span>
+                        <span className="sm:hidden">{tl('返回', 'Back')}</span>
+                        <span className="hidden sm:inline">{tl('返回總大堂', 'Back to lobby')}</span>
                       </button>
                     )}
                     {/* 2026-09-12 — Hermes P13 (seating chart MVP).
@@ -4938,10 +4941,10 @@ export default function App() {
                         onClick={() => setCurrentView('couple-guests')}
                         data-testid="header-guests-cta"
                         className="flex items-center gap-1 text-sm font-bold text-teal-700 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 px-2 sm:px-3 py-1.5 rounded-lg border border-teal-200 transition-colors flex-shrink-0"
-                        title="嘉賓與座位"
-                        aria-label="嘉賓與座位"
+                        title={tl('嘉賓與座位', 'Guests & seating')}
+                        aria-label={tl('嘉賓與座位', 'Guests & seating')}
                       >
-                        🎟️<span className="ml-1"><span className="sm:hidden">嘉賓</span><span className="hidden sm:inline">嘉賓與座位</span></span>
+                        🎟️<span className="ml-1"><span className="sm:hidden">{tl('嘉賓', 'Guests')}</span><span className="hidden sm:inline">{tl('嘉賓與座位', 'Guests & seating')}</span></span>
                       </button>
                     )}
                     {/* 2026-08-08 — header buttons moved next to the user
@@ -5034,11 +5037,11 @@ export default function App() {
                           setCurrentView('inbox');
                         }}
                         className="relative inline-flex items-center gap-1 text-slate-600 hover:text-slate-800 px-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors flex-shrink-0"
-                        title="訊息收件匣"
-                        aria-label="訊息收件匣"
+                        title={tl('訊息收件匣', 'Messages')}
+                        aria-label={tl('訊息收件匣', 'Messages')}
                       >
                         <MessageCircle className="w-5 h-5" />
-                        <span className="text-[11px] sm:text-sm leading-none">訊息</span>
+                        <span className="text-[11px] sm:text-sm leading-none">{tl('訊息', 'Messages')}</span>
                         {totalUnread > 0 && (
                           <span className="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[10px] font-black rounded-full px-1.5 py-0.5 min-w-[18px] text-center leading-tight ring-2 ring-white">
                             {totalUnread > 9 ? '9+' : totalUnread}
