@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { setUiLang } from '../lib/uiLang';
 import { WeddingDay } from './WeddingDay';
 import { customSupplyCategories, fitWithin, supplyMatches } from '../lib/supplyItems';
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  act(() => setUiLang('zh'));
+});
 
 const PHOTO = 'data:image/jpeg;base64,AAAA';
 const rundown = [
@@ -111,5 +115,19 @@ describe('物資分配 tab', () => {
     expect(props.onUpsertResource).toHaveBeenCalledWith(expect.objectContaining({
       id: 's1', category: '女家', location: '紅色行李篋', rundownId: 'r1', photo: PHOTO,
     }));
+  });
+});
+
+describe('Big Day in English', () => {
+  it('labels the tabs, supply filters and add button in English', () => {
+    act(() => setUiLang('en'));
+    render(<WeddingDay rundown={rundown} resources={resources} teaCeremony={[]} playlist={[]}
+      currentUser={{ uid: 'u-owner' }} helpers={[]} showToast={vi.fn()} ownerNames={{}} vendors={[]}
+      ownerUid="owner-1" eventId="e-1" rundownCommentPathFor={() => null} resourceCommentPathFor={() => null} />);
+    expect(screen.getByRole('button', { name: /Rundown/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Supplies/ }));
+    expect(screen.getByRole('searchbox', { name: 'Search supplies' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Favours/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Add supply/ })).toBeInTheDocument();
   });
 });

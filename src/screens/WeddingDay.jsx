@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   DndContext,
@@ -102,8 +103,10 @@ const SUB_TABS = [
   { id: 'playlist', label: '歌單建議', Icon: Music2 },
   { id: 'shots', label: '攝影清單', Icon: ShotIcon },
 ];
+const SUB_TAB_EN = { rundown: 'Rundown', resources: 'Supplies', teaCeremony: 'Tea & photos', playlist: 'Playlist', shots: 'Shot list' };
 
 function SubTabBar({ active, onChange }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="flex bg-slate-100 rounded-xl p-1 mb-6 overflow-x-auto custom-scrollbar">
       {SUB_TABS.map(({ id, label, Icon }) => (
@@ -117,7 +120,7 @@ function SubTabBar({ active, onChange }) {
           }`}
         >
           <Icon className="w-4 h-4" />
-          {label}
+          {tx(label, SUB_TAB_EN[id])}
         </button>
       ))}
     </div>
@@ -226,6 +229,7 @@ function RundownTab({
   focusedCommentId = null,
   onFocusedCommentHandled = null,
 }) {
+  const { t: tx } = useUiLang();
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [managingCategories, setManagingCategories] = useState(false);
@@ -326,7 +330,7 @@ function RundownTab({
   const reportFailure = (err) => {
     // eslint-disable-next-line no-console
     console.warn('rundown save failed:', err?.message);
-    showToast?.('⚠️ 儲存失敗，請檢查網絡再試');
+    showToast?.(tx('⚠️ 儲存失敗，請檢查網絡再試', '⚠️ Save failed. Check your connection and try again.'));
   };
   // Not awaited: an offline write only settles once back online.
   const save = (data) => {
@@ -438,17 +442,17 @@ function RundownTab({
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        按時間排序嘅大日流程 — 兄弟姊妹/司儀可以即時查閱，唔使再 WhatsApp 過嚟問。
+        {tx('按時間排序嘅大日流程 — 兄弟姊妹/司儀可以即時查閱，唔使再 WhatsApp 過嚟問。', 'The Big Day rundown in time order. Helpers and the MC can check it live instead of asking on WhatsApp.')}
       </p>
       <p className="text-xs text-slate-400 -mt-2">
-        💡 想自訂順序？按 <span className="font-bold">自訂</span>，然後捉住右邊嗰條拖把 <GripVertical className="inline w-3 h-3" /> 就可以拖去新位置。
+        {tx('💡 想自訂順序？按', '💡 Want your own order? Tap')} <span className="font-bold">{tx('自訂', 'Custom')}</span>{tx('，然後捉住右邊嗰條拖把', ', then drag the handle on the right')} <GripVertical className="inline w-3 h-3" /> {tx('就可以拖去新位置。', 'to move it.')}
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
         <FilterPill
           active={filterGroup === 'all'}
           onClick={() => setFilterGroup('all')}
-          label={`全部 (${counts.all})`}
+          label={`${tx('全部', 'All')} (${counts.all})`}
         />
         {categories.map((c) => (
           <FilterPill
@@ -465,7 +469,7 @@ function RundownTab({
             onClick={() => setManagingCategories((v) => !v)}
             className="text-xs font-bold px-3 py-1.5 rounded-full border border-dashed border-slate-300 text-slate-600 hover:border-rose-300 hover:text-rose-600"
           >
-            ✏️ 管理分類
+            {tx('✏️ 管理分類', '✏️ Manage categories')}
           </button>
         )}
         {/* 2026-08-21 — Location filter chip row. Hidden when
@@ -486,11 +490,11 @@ function RundownTab({
         )}
         {locationData.labels.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 basis-full" data-testid="rundown-location-row">
-            <span className="text-xs font-bold text-slate-500 mr-1">地點:</span>
+            <span className="text-xs font-bold text-slate-500 mr-1">{tx('地點:', 'Place:')}</span>
             <FilterPill
               active={filterLocation === 'all'}
               onClick={() => setFilterLocation('all')}
-              label={`全部地點 (${counts.all})`}
+              label={`${tx('全部地點', 'All places')} (${counts.all})`}
               data-testid="rundown-location-chip-all"
             />
             {locationData.labels.map((loc) => (
@@ -517,23 +521,23 @@ function RundownTab({
           <FilterPill
             active={filterAssigned === 'unassigned'}
             onClick={() => setFilterAssigned(filterAssigned === 'unassigned' ? 'all' : 'unassigned')}
-            label={`⚠️ 未分配負責人 (${unassignedCount})`}
+            label={`${tx('⚠️ 未分配負責人', '⚠️ No owner')} (${unassignedCount})`}
           />
         )}
         {noLocationCount > 0 && (
           <FilterPill
             active={filterAssigned === 'no-location'}
             onClick={() => setFilterAssigned(filterAssigned === 'no-location' ? 'all' : 'no-location')}
-            label={`📍 未填地點 (${noLocationCount})`}
+            label={`${tx('📍 未填地點', '📍 No place')} (${noLocationCount})`}
           />
         )}
         <select
-          aria-label="按負責人篩選"
+          aria-label={tx('按負責人篩選', 'Filter by owner')}
           value={filterPerson}
           onChange={(e) => setFilterPerson(e.target.value)}
           className="text-xs font-bold px-3 py-1.5 rounded-full border border-slate-200 bg-white text-slate-600 max-w-[12rem]"
         >
-          <option value="all">👥 全部負責人</option>
+          <option value="all">{tx('👥 全部負責人', '👥 All owners')}</option>
           {peopleByEntry.options.map((o) => (
             <option key={o.key} value={o.key}>
               {o.name} ({o.count})
@@ -542,8 +546,8 @@ function RundownTab({
         </select>
         <input
           type="search"
-          aria-label="搜尋流程"
-          placeholder="🔍 搜尋標題／備註／音樂"
+          aria-label={tx('搜尋流程', 'Search rundown')}
+          placeholder={tx('🔍 搜尋標題／備註／音樂', '🔍 Search title / notes / music')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="text-xs px-3 py-1.5 rounded-full border border-slate-200 bg-white w-48"
@@ -558,10 +562,10 @@ function RundownTab({
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按開始時間排序"
+            title={tx('按開始時間排序', 'Sort by start time')}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>時間</span>
+            <span>{tx('時間', 'Time')}</span>
           </button>
           <button
             type="button"
@@ -571,10 +575,10 @@ function RundownTab({
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按自訂順序排序（拖動重新排列）"
+            title={tx('按自訂順序排序（拖動重新排列）', 'Sort by custom order (drag to reorder)')}
           >
             <GripVertical className="w-3.5 h-3.5" />
-            <span>自訂</span>
+            <span>{tx('自訂', 'Custom')}</span>
           </button>
         </div>
       </div>
@@ -613,7 +617,7 @@ function RundownTab({
           onClick={() => setAdding(true)}
           className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
         >
-          <Plus className="w-4 h-4" /> 加入新流程
+          <Plus className="w-4 h-4" /> {tx('加入新流程', 'Add rundown item')}
         </button>
       )}
       <RundownBulkTools
@@ -631,23 +635,22 @@ function RundownTab({
           className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 flex flex-wrap items-center gap-2"
         >
           <span className="flex-1 min-w-[200px]">
-            「{o.name}」喺 {o.updates.length} 項流程係自行輸入嘅名。佢同
-            {isOwnerId(o.target.id) ? '新人' : '已邀請嘅'}「{o.name}」係咪同一個人？
-            {!isOwnerId(o.target.id) && o.target.uid && ' 合併後，佢會喺自己嘅助手頁見到呢啲項目。'}
+            {tx(`「${o.name}」喺 ${o.updates.length} 項流程係自行輸入嘅名。佢同${isOwnerId(o.target.id) ? '新人' : '已邀請嘅'}「${o.name}」係咪同一個人？`, `"${o.name}" was typed by hand in ${o.updates.length} rundown items. Is this the same person as ${isOwnerId(o.target.id) ? 'the couple member' : 'invited helper'} "${o.name}"?`)}
+            {!isOwnerId(o.target.id) && o.target.uid && tx(' 合併後，佢會喺自己嘅助手頁見到呢啲項目。', ' After merging, they will see these items on their helper page.')}
           </span>
           <button
             type="button"
             onClick={() => saveMany(o.updates)}
             className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700"
           >
-            係，合併
+            {tx('係，合併', 'Yes, merge')}
           </button>
           <button
             type="button"
             onClick={() => setKeptSeparate((k) => [...k, nameKey(o.name)])}
             className="px-3 py-1.5 rounded-lg border border-amber-300 font-bold hover:bg-amber-100"
           >
-            唔係
+            {tx('唔係', 'No')}
           </button>
         </div>
       ))}
@@ -656,17 +659,17 @@ function RundownTab({
         <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
           {(entries || []).length > 0 && filtersActive ? (
             <>
-              <p>{filterGroup !== 'all' ? '該分類暫無流程' : '冇符合篩選嘅流程'}</p>
+              <p>{filterGroup !== 'all' ? tx('該分類暫無流程', 'No items in this category') : tx('冇符合篩選嘅流程', 'No items match the filters')}</p>
               <button
                 type="button"
                 onClick={clearFilters}
                 className="mt-2 text-sm font-bold text-rose-600 hover:text-rose-700 underline"
               >
-                清除篩選
+                {tx('清除篩選', 'Clear filters')}
               </button>
             </>
           ) : (
-            '暫無流程。加入例如「10:00 兄弟姊妹集合」嘅項目就會喺度出現。'
+            tx('暫無流程。加入例如「10:00 兄弟姊妹集合」嘅項目就會喺度出現。', 'No rundown yet. Add an item like "10:00 helpers meet" and it will show here.')
           )}
         </div>
       )}
@@ -845,6 +848,7 @@ function RundownCard({
   focusedCommentId = null,
   onFocusedCommentHandled = null,
 }) {
+  const { t: tx } = useUiLang();
   const [notesOpen, setNotesOpen] = useState(false);
   const notes = entry.notes || '';
   const notesAreLong = notes.length > 90 || notes.split('\n').length > 3;
@@ -887,8 +891,8 @@ function RundownCard({
           type="button"
           {...dragHandleProps}
           className="flex-shrink-0 self-stretch flex items-center justify-center w-9 px-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-grab active:cursor-grabbing touch-none"
-          title="捉住拖動重新排列"
-          aria-label="拖動重新排列"
+          title={tx('捉住拖動重新排列', 'Drag to reorder')}
+          aria-label={tx('拖動重新排列', 'Drag to reorder')}
         >
           <GripVertical className="w-5 h-5" strokeWidth={2} />
         </button>
@@ -898,8 +902,8 @@ function RundownCard({
             onClick={onMoveUp}
             disabled={isFirst}
             className="hover:text-rose-500 disabled:opacity-20"
-            title="提早 15 分鐘"
-            aria-label="提早 15 分鐘"
+            title={tx('提早 15 分鐘', '15 min earlier')}
+            aria-label={tx('提早 15 分鐘', '15 min earlier')}
           >
             ▲
           </button>
@@ -908,8 +912,8 @@ function RundownCard({
             onClick={onMoveDown}
             disabled={isLast}
             className="hover:text-rose-500 disabled:opacity-20"
-            title="延遲 15 分鐘"
-            aria-label="延遲 15 分鐘"
+            title={tx('延遲 15 分鐘', '15 min later')}
+            aria-label={tx('延遲 15 分鐘', '15 min later')}
           >
             ▼
           </button>
@@ -930,7 +934,7 @@ function RundownCard({
           </div>
         ) : (
           <div className="text-[10px] text-slate-400">
-            +{entry.durationMin || 30}分
+            +{entry.durationMin || 30}{tx('分', 'min')}
           </div>
         )}
         {entry.location && (
@@ -962,9 +966,9 @@ function RundownCard({
           {(!entry.assignedHelpers || entry.assignedHelpers.length === 0) && (
             <span
               className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200"
-              title="尚未分配負責人"
+              title={tx('尚未分配負責人', 'No owner yet')}
             >
-              ⚠️ 未分配負責人
+              {tx('⚠️ 未分配負責人', '⚠️ No owner')}
             </span>
           )}
           {/* 2026-08-09 — Vendor assignment pill. uid truthy means a
@@ -979,9 +983,9 @@ function RundownCard({
                   ? 'bg-amber-100 text-amber-700 border-amber-200'
                   : 'bg-slate-100 text-slate-500 border-slate-200'
               }`}
-              title={entry.assignedVendorUid ? `商戶帳號 ${entry.assignedVendorUid}` : '自訂名稱（未連結商戶帳號）'}
+              title={entry.assignedVendorUid ? tx(`商戶帳號 ${entry.assignedVendorUid}`, `Vendor account ${entry.assignedVendorUid}`) : tx('自訂名稱（未連結商戶帳號）', 'Custom name (no vendor account linked)')}
             >
-              🏪 {entry.assignedVendorName || '商戶'}
+              🏪 {entry.assignedVendorName || tx('商戶', 'Vendor')}
             </span>
           )}
         </div>
@@ -1016,7 +1020,7 @@ function RundownCard({
                 aria-expanded={notesOpen}
                 className="text-xs font-bold text-rose-600 hover:text-rose-700 mt-0.5"
               >
-                {notesOpen ? '收起' : '顯示全部'}
+                {notesOpen ? tx('收起', 'Show less') : tx('顯示全部', 'Show all')}
               </button>
             )}
           </>
@@ -1037,8 +1041,8 @@ function RundownCard({
                 ? 'text-rose-600 bg-rose-50'
                 : 'text-slate-300 hover:text-rose-600 hover:bg-rose-50'
             }`}
-            title={showComments ? '收埋留言' : '睇留言 / 留'}
-            aria-label={showComments ? '收埋留言' : '睇留言 / 留'}
+            title={showComments ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
+            aria-label={showComments ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
           >
             <MessageCircle className="w-4 h-4" />
           </button>
@@ -1046,8 +1050,8 @@ function RundownCard({
         <button
           onClick={onEdit}
           className="p-1 text-slate-300 hover:text-slate-700 rounded"
-          title="編輯"
-          aria-label="編輯"
+          title={tx('編輯', 'Edit')}
+          aria-label={tx('編輯', 'Edit')}
         >
           <span className="text-xs">✏️</span>
         </button>
@@ -1055,15 +1059,15 @@ function RundownCard({
           type="button"
           onClick={onDuplicate}
           className="p-1 text-slate-300 hover:text-slate-700 rounded"
-          title="複製"
-          aria-label="複製"
+          title={tx('複製', 'Duplicate')}
+          aria-label={tx('複製', 'Duplicate')}
         >
           <Copy className="w-4 h-4" />
         </button>
         <button
           onClick={onDelete}
           className="p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded"
-          title="刪除"
+          title={tx('刪除', 'Delete')}
         >
           <Trash2 className="w-4 h-4" />
         </button>
@@ -1079,7 +1083,7 @@ function RundownCard({
             path={commentPath}
             currentUser={currentUser}
             currentRole="owner"
-            label="大日流程留言"
+            label={tx('大日流程留言', 'Rundown comments')}
             parentAssignedVendorUid={entry?.assignedVendorUid || null}
             parentAssignedHelperUid={entry?.assignedHelperUid || null}
             // 2026-08-20 — Manus P0: forward the focus props so
@@ -1127,6 +1131,7 @@ const RESOURCE_CATEGORIES = {
   food: '餐飲 / 茶水',
   other: '其他',
 };
+const RESOURCE_CATEGORIES_EN = { decor: 'Decor', hardware: 'Hardware / equipment', favours: 'Favours', paper: 'Print / paper', food: 'Food / drinks', other: 'Other' };
 
 function ResourcesTab({
   people = [],
@@ -1159,6 +1164,7 @@ function ResourcesTab({
   focusedCommentId = null,
   onFocusedCommentHandled = null,
 }) {
+  const { t: tx } = useUiLang();
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -1285,13 +1291,13 @@ function ResourcesTab({
           (item.assignedHelpers && item.assignedHelpers.length > 0) ||
           item.assignedVendorUid || item.assignedVendorName) && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs text-slate-500">
-            {item.qty && <span>數量: <b className="text-slate-700">{item.qty}</b></span>}
+            {item.qty && <span>{tx('數量', 'Qty')}: <b className="text-slate-700">{item.qty}</b></span>}
             {item.location && <span>🧳 <b className="text-slate-700">{item.location}</b></span>}
             {slot && <span>⏰ {rundownSlotLabel(slot)}</span>}
             {item.assignedToName && (
               <span className="inline-flex items-center gap-1">
                 <Users className="w-3 h-3" />
-                負責: <b className="text-rose-600">{item.assignedToName}</b>
+                {tx('負責', 'Owner')}: <b className="text-rose-600">{item.assignedToName}</b>
               </span>
             )}
             {/* 2026-08-09 — Vendor pill. Same shape/colors as the
@@ -1304,9 +1310,9 @@ function ResourcesTab({
                     ? 'bg-amber-100 text-amber-700 border-amber-200'
                     : 'bg-slate-100 text-slate-500 border-slate-200'
                 }`}
-                title={item.assignedVendorUid ? `商戶帳號 ${item.assignedVendorUid}` : '自訂名稱（未連結商戶帳號）'}
+                title={item.assignedVendorUid ? tx(`商戶帳號 ${item.assignedVendorUid}`, `Vendor account ${item.assignedVendorUid}`) : tx('自訂名稱（未連結商戶帳號）', 'Custom name (no vendor account linked)')}
               >
-                🏪 {item.assignedVendorName || '商戶'}
+                🏪 {item.assignedVendorName || tx('商戶', 'Vendor')}
               </span>
             )}
             {item.assignedHelpers && item.assignedHelpers.length > 0 && (
@@ -1381,30 +1387,30 @@ function ResourcesTab({
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        大日各項物資 — 點對點交俾兄弟姊妹負責。新增時可以寫埋負責人。
+        {tx('大日各項物資 — 點對點交俾兄弟姊妹負責。新增時可以寫埋負責人。', 'Big Day supplies, each handed to a helper. You can set the owner when adding.')}
       </p>
 
       <input
         type="search"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="搜尋物資、負責人或者放喺邊"
-        aria-label="搜尋物資"
+        placeholder={tx('搜尋物資、負責人或者放喺邊', 'Search supplies, owner or where it is')}
+        aria-label={tx('搜尋物資', 'Search supplies')}
         className="w-full p-2.5 rounded-xl border border-slate-300 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-rose-300"
       />
 
       <div className="flex flex-wrap gap-2">
-        <FilterPill active={filter === 'all'} onClick={() => setFilter('all')} label={`全部 (${items?.length || 0})`} />
-        <FilterPill active={filter === 'todo'} onClick={() => setFilter('todo')} label={`未完成 (${(items || []).filter((i) => !i.checked).length})`} />
-        <FilterPill active={filter === 'mine'} onClick={() => setFilter('mine')} label={`我負責 (${(items || []).filter((i) => i.assignedToId === (currentUser?.uid || '')).length})`} />
+        <FilterPill active={filter === 'all'} onClick={() => setFilter('all')} label={`${tx('全部', 'All')} (${items?.length || 0})`} />
+        <FilterPill active={filter === 'todo'} onClick={() => setFilter('todo')} label={`${tx('未完成', 'To do')} (${(items || []).filter((i) => !i.checked).length})`} />
+        <FilterPill active={filter === 'mine'} onClick={() => setFilter('mine')} label={`${tx('我負責', 'Mine')} (${(items || []).filter((i) => i.assignedToId === (currentUser?.uid || '')).length})`} />
         {unassignedCount > 0 && (
           <FilterPill
             active={filter === 'unassigned'}
             onClick={() => setFilter(filter === 'unassigned' ? 'all' : 'unassigned')}
-            label={`⚠️ 未分配 (${unassignedCount})`}
+            label={`${tx('⚠️ 未分配', '⚠️ Unassigned')} (${unassignedCount})`}
           />
         )}
-        {Object.entries(RESOURCE_CATEGORIES).map(([c, lbl]) => (
+        {Object.keys(RESOURCE_CATEGORIES).map((c) => [c, tx(RESOURCE_CATEGORIES[c], RESOURCE_CATEGORIES_EN[c])]).map(([c, lbl]) => (
           <FilterPill
             key={c}
             active={filter === c}
@@ -1432,10 +1438,10 @@ function ResourcesTab({
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按加入時間排序"
+            title={tx('按加入時間排序', 'Sort by date added')}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>時間</span>
+            <span>{tx('時間', 'Time')}</span>
           </button>
           <button
             type="button"
@@ -1445,10 +1451,10 @@ function ResourcesTab({
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按自訂順序排序（用 ▲▼ 排列）"
+            title={tx('按自訂順序排序（用 ▲▼ 排列）', 'Sort by custom order (use ▲▼)')}
           >
             <GripVertical className="w-3.5 h-3.5" />
-            <span>自訂</span>
+            <span>{tx('自訂', 'Custom')}</span>
           </button>
         </div>
       </div>
@@ -1456,7 +1462,7 @@ function ResourcesTab({
       {onBulkAdd && onBulkRemove && (
         <SupplyBulkTools
           items={items || []}
-          categoryLabel={(c) => RESOURCE_CATEGORIES[c] || c}
+          categoryLabel={(c) => (RESOURCE_CATEGORIES[c] ? tx(RESOURCE_CATEGORIES[c], RESOURCE_CATEGORIES_EN[c]) : c)}
           onAddMany={onBulkAdd}
           onRemoveMany={onBulkRemove}
         />
@@ -1475,7 +1481,7 @@ function ResourcesTab({
       {Object.entries(grouped).map(([cat, list]) => (
         <div key={cat} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wide">
-            {RESOURCE_CATEGORIES[cat] || cat}
+            {RESOURCE_CATEGORIES[cat] ? tx(RESOURCE_CATEGORIES[cat], RESOURCE_CATEGORIES_EN[cat]) : cat}
           </div>
           {/* 2026-07-22b — Wrap each category in ResourcesGroupDnD
               when in manual sort mode. Couples can drag items
@@ -1510,8 +1516,8 @@ function ResourcesTab({
                           type="button"
                           {...dragHandleProps}
                           className="flex-shrink-0 self-stretch flex items-center justify-center w-8 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-grab active:cursor-grabbing touch-none"
-                          title="捉住拖動重新排列"
-                          aria-label="拖動重新排列"
+                          title={tx('捉住拖動重新排列', 'Drag to reorder')}
+                          aria-label={tx('拖動重新排列', 'Drag to reorder')}
                         >
                           <GripVertical className="w-4 h-4" strokeWidth={2} />
                         </button>
@@ -1529,8 +1535,8 @@ function ResourcesTab({
                                 ? 'text-rose-600 bg-rose-50'
                                 : 'text-slate-300 hover:text-rose-600 hover:bg-rose-50'
                             }`}
-                            title={openCommentsFor === item.id ? '收埋留言' : '睇留言 / 留'}
-                            aria-label={openCommentsFor === item.id ? '收埋留言' : '睇留言 / 留'}
+                            title={openCommentsFor === item.id ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
+                            aria-label={openCommentsFor === item.id ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
                           >
                             <MessageCircle className="w-4 h-4" />
                           </button>
@@ -1538,8 +1544,8 @@ function ResourcesTab({
                         <button
                           onClick={() => setEditing(item.id)}
                           className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded flex-shrink-0"
-                          title="編輯物資"
-                          aria-label="編輯物資"
+                          title={tx('編輯物資', 'Edit supply')}
+                          aria-label={tx('編輯物資', 'Edit supply')}
                         >
                           <span className="text-xs">✏️</span>
                         </button>
@@ -1559,7 +1565,7 @@ function ResourcesTab({
                             path={commentPathFor(item.id)}
                             currentUser={currentUser}
                             currentRole="owner"
-                            label="物資留言"
+                            label={tx('物資留言', 'Supply comments')}
                             parentAssignedVendorUid={item.assignedVendorUid || null}
                             parentAssignedHelperUid={item.assignedHelperUid || null}
                             // 2026-08-20 — see rundown block above.
@@ -1589,7 +1595,7 @@ function ResourcesTab({
                     onSave={(updated) => {
                       onUpsert(updated);
                       setEditing(null);
-                      showToast('✅ 物資已更新');
+                      showToast(tx('✅ 物資已更新', '✅ Supply updated'));
                     }}
                     onCancel={() => setEditing(null)}
                   />
@@ -1629,8 +1635,8 @@ function ResourcesTab({
                           ? 'text-rose-600 bg-rose-50'
                           : 'text-slate-300 hover:text-rose-600 hover:bg-rose-50'
                       }`}
-                      title={openCommentsFor === item.id ? '收埋留言' : '睇留言 / 留'}
-                      aria-label={openCommentsFor === item.id ? '收埋留言' : '睇留言 / 留'}
+                      title={openCommentsFor === item.id ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
+                      aria-label={openCommentsFor === item.id ? tx('收埋留言', 'Hide comments') : tx('睇留言 / 留', 'View / add comments')}
                     >
                       <MessageCircle className="w-4 h-4" />
                     </button>
@@ -1640,8 +1646,8 @@ function ResourcesTab({
                   <button
                     onClick={() => setEditing(item.id)}
                     className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded flex-shrink-0"
-                    title="編輯物資"
-                    aria-label="編輯物資"
+                    title={tx('編輯物資', 'Edit supply')}
+                    aria-label={tx('編輯物資', 'Edit supply')}
                   >
                     <span className="text-xs">✏️</span>
                   </button>
@@ -1659,7 +1665,7 @@ function ResourcesTab({
                       path={commentPathFor(item.id)}
                       currentUser={currentUser}
                       currentRole="owner"
-                      label="物資留言"
+                      label={tx('物資留言', 'Supply comments')}
                       parentAssignedVendorUid={item.assignedVendorUid || null}
                       parentAssignedHelperUid={item.assignedHelperUid || null}
                       // 2026-08-20 — see rundown block above.
@@ -1686,7 +1692,7 @@ function ResourcesTab({
                   onSave={(updated) => {
                     onUpsert(updated);
                     setEditing(null);
-                    showToast('✅ 物資已更新');
+                    showToast(tx('✅ 物資已更新', '✅ Supply updated'));
                   }}
                   onCancel={() => setEditing(null)}
                 />
@@ -1699,10 +1705,10 @@ function ResourcesTab({
       {filtered.length === 0 && (
         <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
           {search.trim()
-            ? '搵唔到符合嘅物資'
+            ? tx('搵唔到符合嘅物資', 'No matching supplies')
             : filter === 'todo'
-            ? '全部已經完成喇 ✨'
-            : '暫無物資。新增例如「10 個回禮福袋」嘅項目就會喺度出現。'}
+            ? tx('全部已經完成喇 ✨', 'All done ✨')
+            : tx('暫無物資。新增例如「10 個回禮福袋」嘅項目就會喺度出現。', 'No supplies yet. Add an item like "10 favour bags" and it will show here.')}
         </div>
       )}
     </div>
@@ -1724,10 +1730,11 @@ const EMPTY_RESOURCE_DRAFT = {
 };
 
 function CategoryOptions({ customCategories = [], current }) {
+  const { t: tx } = useUiLang();
   const extra = current && !(current in RESOURCE_CATEGORIES) && !customCategories.includes(current) ? [current] : [];
   return (
     <>
-      {Object.entries(RESOURCE_CATEGORIES).map(([c, lbl]) => (
+      {Object.keys(RESOURCE_CATEGORIES).map((c) => [c, tx(RESOURCE_CATEGORIES[c], RESOURCE_CATEGORIES_EN[c])]).map(([c, lbl]) => (
         <option key={c} value={c}>{lbl}</option>
       ))}
       {[...customCategories, ...extra].map((c) => (
@@ -1741,6 +1748,7 @@ function CategoryOptions({ customCategories = [], current }) {
 // and the people on it carry over, since a packing run usually fills one
 // case for one person at a time.
 function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = [], rundown = [], customCategories = [] }) {
+  const { t: tx } = useUiLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(EMPTY_RESOURCE_DRAFT);
   const [added, setAdded] = useState([]);
@@ -1752,7 +1760,7 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
         onClick={() => setOpen(true)}
         className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
       >
-        <Plus className="w-4 h-4" /> 加入物資
+        <Plus className="w-4 h-4" /> {tx('加入物資', 'Add supply')}
       </button>
     );
   }
@@ -1794,22 +1802,22 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
           type="text"
           required
           autoFocus
-          aria-label="物資名稱"
-          placeholder="物資名稱 (例: 10 個回禮福袋)"
+          aria-label={tx('物資名稱', 'Supply name')}
+          placeholder={tx('物資名稱 (例: 10 個回禮福袋)', 'Supply name (e.g. 10 favour bags)')}
           value={draft.label}
           onChange={(e) => setDraft({ ...draft, label: e.target.value })}
           className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           type="text"
-          placeholder="數量 (例: 10 個 / 2 盒)"
+          placeholder={tx('數量 (例: 10 個 / 2 盒)', 'Quantity (e.g. 10 / 2 boxes)')}
           value={draft.qty}
           onChange={(e) => setDraft({ ...draft, qty: e.target.value })}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <select
           value={draft.category}
-          aria-label="分類"
+          aria-label={tx('分類', 'Category')}
           onChange={(e) => setDraft({ ...draft, category: e.target.value })}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
@@ -1817,7 +1825,7 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
         </select>
         <input
           type="text"
-          placeholder="負責人 (例: 阿明)"
+          placeholder={tx('負責人 (例: 阿明)', 'Owner (e.g. Ming)')}
           value={draft.assignedToName}
           onChange={(e) => setDraft({ ...draft, assignedToName: e.target.value })}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm"
@@ -1844,7 +1852,7 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
         />
         <input
           type="text"
-          placeholder="備註 (可選)"
+          placeholder={tx('備註 (可選)', 'Notes (optional)')}
           value={draft.notes}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
           className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
@@ -1852,20 +1860,20 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <p aria-live="polite" className="mr-auto text-xs text-emerald-700">
-          {added.length > 0 && `已加入：${added.join('、')}`}
+          {added.length > 0 && tx(`已加入：${added.join('、')}`, `Added: ${added.join(', ')}`)}
         </p>
         <button
           type="button"
           onClick={close}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          {added.length > 0 ? '完成' : '取消'}
+          {added.length > 0 ? tx('完成', 'Done') : tx('取消', 'Cancel')}
         </button>
         <button
           type="submit"
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
         >
-          新增
+          {tx('新增', 'Add')}
         </button>
       </div>
     </form>
@@ -1882,6 +1890,7 @@ function NewResourceRow({ onSubmit, people = [], helpers, ownerNames, vendors = 
  * re-use the onUpsert path so the save logic stays single-source.
  */
 function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [], rundown = [], customCategories = [], onSave, onCancel }) {
+  const { t: tx } = useUiLang();
   const [label, setLabel] = useState(item.label || '');
   const [qty, setQty] = useState(item.qty || '');
   const [category, setCategory] = useState(item.category || 'other');
@@ -1934,13 +1943,13 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
   return (
     <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3 mx-4 my-2">
       <div className="flex items-center justify-between mb-1">
-        <div className="font-bold text-slate-800 text-sm">編輯物資</div>
+        <div className="font-bold text-slate-800 text-sm">{tx('編輯物資', 'Edit supply')}</div>
         <button
           type="button"
           onClick={onCancel}
           disabled={saving}
           className="text-slate-400 hover:text-slate-600 p-1"
-          aria-label="關閉編輯"
+          aria-label={tx('關閉編輯', 'Close editor')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -1950,21 +1959,21 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
           type="text"
           required
           autoFocus
-          placeholder="物資名稱"
+          placeholder={tx('物資名稱', 'Supply name')}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           type="text"
-          placeholder="數量"
+          placeholder={tx('數量', 'Quantity')}
           value={qty}
           onChange={(e) => setQty(e.target.value)}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <select
           value={category}
-          aria-label="分類"
+          aria-label={tx('分類', 'Category')}
           onChange={(e) => setCategory(e.target.value)}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
@@ -1972,7 +1981,7 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
         </select>
         <input
           type="text"
-          placeholder="負責人"
+          placeholder={tx('負責人', 'Owner')}
           value={assignedToName}
           onChange={(e) => setAssignedToName(e.target.value)}
           className="col-span-4 p-2 rounded-lg border border-slate-300 text-sm"
@@ -1999,7 +2008,7 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
         />
         <input
           type="text"
-          placeholder="備註"
+          placeholder={tx('備註', 'Notes')}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           className="col-span-12 p-2 rounded-lg border border-slate-300 text-sm"
@@ -2011,14 +2020,14 @@ function EditResourceRow({ item, people = [], helpers, ownerNames, vendors = [],
           disabled={saving}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={handleSave}
           disabled={saving || !label.trim()}
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
         >
-          {saving ? '儲存中...' : '儲存'}
+          {saving ? tx('儲存中...', 'Saving...') : tx('儲存', 'Save')}
         </button>
       </div>
     </div>
@@ -2045,6 +2054,17 @@ const RELATION_LABELS = {
   // Friends
   friend: '朋友',
   other: '其他',
+};
+
+
+// English names for the tea-ceremony and playlist lists (keyed by the Chinese label).
+const BIGDAY_EN = {
+  家翁: "Husband's father", 家姑: "Husband's mother", 老爺爺: "Husband's grandfather", 老太太: "Husband's grandmother",
+  外父: "Wife's father", 外母: "Wife's mother", 外祖父: "Wife's grandfather", 外祖母: "Wife's grandmother",
+  長輩親戚: 'Elder relative', 朋友: 'Friend', 其他: 'Other',
+  夫家: "Husband's side", 娘家: "Wife's side", 新娘朋友: "Bride's friends", 新郎朋友: "Groom's friends",
+  迎賓: 'Guest arrival', '敬茶 / 出門': 'Tea / leaving home', 進場: 'Entrance', 第一支舞: 'First dance',
+  '宴會 / 敬酒': 'Banquet / toasts', 送客: 'Send-off',
 };
 
 const CEREMONY_GROUPS = [
@@ -2106,6 +2126,7 @@ function SortableRow({ id, disabled = false, children }) {
 }
 
 function TeaCeremonyTab({ people, onUpsert, onDelete, onSetOrders, ownerNames }) {
+  const { t: tx } = useUiLang();
   const [editing, setEditing] = useState(null);
 
   const grouped = useMemo(() => {
@@ -2208,17 +2229,17 @@ function TeaCeremonyTab({ people, onUpsert, onDelete, onSetOrders, ownerNames })
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        逐位長輩／賓客 — 記低「敬茶」、「大影相」、「收到利是」嘅狀態，大日當日可以快速 pass 俾「左邊嗰位未影相」。
+        {tx('逐位長輩／賓客 — 記低「敬茶」、「大影相」、「收到利是」嘅狀態，大日當日可以快速 pass 俾「左邊嗰位未影相」。', 'Each elder / guest: track tea served, group photo and red packet received, so on the day you can quickly see who still needs a photo.')}
       </p>
       <p className="text-xs text-slate-400 -mt-2">
-        💡 想重新排列順序？捉住右邊嗰條 <GripVertical className="inline w-3 h-3" /> 就可以拖去新位置。
+        {tx('💡 想重新排列順序？捉住右邊嗰條', '💡 To reorder, drag the handle on the right')} <GripVertical className="inline w-3 h-3" /> {tx('就可以拖去新位置。', 'to a new spot.')}
       </p>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <KPICard label="總人數" value={totals.total} />
-        <KPICard label="已敬茶" value={totals.done} accent="rose" />
-        <KPICard label="已影相" value={totals.photosTaken} accent="amber" />
-        <KPICard label="已收利是" value={totals.giftReceived} accent="emerald" />
+        <KPICard label={tx('總人數', 'Total')} value={totals.total} />
+        <KPICard label={tx('已敬茶', 'Tea served')} value={totals.done} accent="rose" />
+        <KPICard label={tx('已影相', 'Photo taken')} value={totals.photosTaken} accent="amber" />
+        <KPICard label={tx('已收利是', 'Red packet received')} value={totals.giftReceived} accent="emerald" />
       </div>
 
       <NewPersonRow onSubmit={(d) => onUpsert({ id: `tc-${Date.now()}`, ...d })} />
@@ -2227,14 +2248,14 @@ function TeaCeremonyTab({ people, onUpsert, onDelete, onSetOrders, ownerNames })
         <div key={id} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
             <span className="text-lg">{e}</span>
-            <span className="text-sm font-bold text-slate-700">{label}</span>
+            <span className="text-sm font-bold text-slate-700">{tx(label, BIGDAY_EN[label])}</span>
             <span className="ml-auto text-xs text-slate-500">
               {(grouped[id]?.filter((p) => p.completed).length) || 0} / {(grouped[id]?.length) || 0}
             </span>
           </div>
           {(!grouped[id] || grouped[id].length === 0) && (
             <div className="px-4 py-3 text-xs text-slate-400 text-center">
-              尚未加入任何{label}成員
+              {tx(`尚未加入任何${label}成員`, `No ${BIGDAY_EN[label] || label} yet`)}
             </div>
           )}
           <TeaCeremonyGroupList
@@ -2287,6 +2308,7 @@ function PersonRow({
   // the person doc, persisted alongside the existing fields.
   ownerNames,
 }) {
+  const { t: tx } = useUiLang();
   const [draft, setDraft] = useState({
     name: person.name || '',
     relation: person.relation || 'relative',
@@ -2302,7 +2324,7 @@ function PersonRow({
           <input
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            placeholder="姓名／稱謂 (例: 伯父 陳大明)"
+            placeholder={tx('姓名／稱謂 (例: 伯父 陳大明)', 'Name / title (e.g. Uncle Chan)')}
             className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
           />
           <select
@@ -2311,12 +2333,12 @@ function PersonRow({
             className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm bg-white"
           >
             {Object.entries(RELATION_LABELS).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
+              <option key={k} value={k}>{tx(v, BIGDAY_EN[v])}</option>
             ))}
           </select>
           <input
             type="number"
-            placeholder="第幾位"
+            placeholder={tx('第幾位', 'Order')}
             value={draft.order}
             onChange={(e) => setDraft({ ...draft, order: Number(e.target.value) || 99 })}
             className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
@@ -2324,7 +2346,7 @@ function PersonRow({
           <input
             value={draft.notes}
             onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            placeholder="備註 (例: 行動不便)"
+            placeholder={tx('備註 (例: 行動不便)', 'Notes (e.g. limited mobility)')}
             className="col-span-9 p-2 rounded-lg border border-slate-300 text-sm"
           />
         </div>
@@ -2337,7 +2359,7 @@ function PersonRow({
             ownerNames is also empty so the editor stays clean. */}
         {(ownerNames?.boyName || ownerNames?.girlName) && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-bold text-slate-500 mr-1">由邊位負責</span>
+            <span className="text-[10px] font-bold text-slate-500 mr-1">{tx('由邊位負責', 'Handled by')}</span>
             {ownerNames.boyName && (
               <button
                 type="button"
@@ -2379,7 +2401,7 @@ function PersonRow({
             onClick={onEditToggle}
             className="px-3 py-1.5 text-xs rounded border border-slate-300 text-slate-700 hover:bg-slate-100"
           >
-            取消
+            {tx('取消', 'Cancel')}
           </button>
           <button
             onClick={() => {
@@ -2388,7 +2410,7 @@ function PersonRow({
             }}
             className="px-3 py-1.5 text-xs rounded bg-rose-600 text-white font-bold hover:bg-rose-700"
           >
-            儲存
+            {tx('儲存', 'Save')}
           </button>
         </div>
       </div>
@@ -2400,7 +2422,7 @@ function PersonRow({
       <button
         onClick={() => onUpsert({ completed: !person.completed })}
         className="flex-shrink-0"
-        title={person.completed ? '完成 — 點擊重設' : '標記為已完成'}
+        title={person.completed ? tx('完成 — 點擊重設', 'Done, tap to reset') : tx('標記為已完成', 'Mark done')}
       >
         {person.completed ? (
           <CheckCircle2 className="w-5 h-5 text-emerald-500" />
@@ -2421,21 +2443,21 @@ function PersonRow({
         type="button"
         {...dragHandleProps}
         className="flex-shrink-0 self-stretch flex items-center justify-center w-9 px-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-grab active:cursor-grabbing touch-none"
-        title="捉住拖動重新排列"
-        aria-label="拖動重新排列"
+        title={tx('捉住拖動重新排列', 'Drag to reorder')}
+        aria-label={tx('拖動重新排列', 'Drag to reorder')}
       >
         <GripVertical className="w-5 h-5" strokeWidth={2} />
       </button>
       <div className="flex-grow min-w-0">
         <div className={`font-bold ${person.completed ? 'line-through text-slate-500' : 'text-slate-800'}`}>
-          {person.name || '未命名'}
+          {person.name || tx('未命名', 'Unnamed')}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
           <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-            {RELATION_LABELS[person.relation] || person.relation}
+            {RELATION_LABELS[person.relation] ? tx(RELATION_LABELS[person.relation], BIGDAY_EN[RELATION_LABELS[person.relation]]) : person.relation}
           </span>
           {person.order && (
-            <span className="text-[10px] text-slate-400">第 {person.order} 位</span>
+            <span className="text-[10px] text-slate-400">{tx(`第 ${person.order} 位`, `#${person.order}`)}</span>
           )}
           {person.notes && (
             <span className="text-[10px] text-slate-500 truncate italic">「{person.notes}」</span>
@@ -2447,8 +2469,8 @@ function PersonRow({
                 : person.ownerId === 'owner-girl' && ownerNames?.girlName
                 ? `👰 ${ownerNames.girlName}`
                 : person.ownerId === 'owner-boy'
-                ? '🤵 新郎'
-                : '👰 新娘'}
+                ? tx('🤵 新郎', '🤵 Groom')
+                : tx('👰 新娘', '👰 Bride')}
             </span>
           )}
         </div>
@@ -2461,7 +2483,7 @@ function PersonRow({
               ? 'bg-amber-500 text-white border-amber-500'
               : 'bg-white text-slate-400 border-slate-200 hover:text-amber-600'
           }`}
-          title="已影相"
+          title={tx('已影相', 'Photo taken')}
         >
           📸
         </button>
@@ -2472,7 +2494,7 @@ function PersonRow({
               ? 'bg-emerald-500 text-white border-emerald-500'
               : 'bg-white text-slate-400 border-slate-200 hover:text-emerald-600'
           }`}
-          title="已收利是"
+          title={tx('已收利是', 'Red packet received')}
         >
           🧧
         </button>
@@ -2480,14 +2502,14 @@ function PersonRow({
       <button
         onClick={onEditToggle}
         className="p-1 text-slate-300 hover:text-slate-700 rounded"
-        title="編輯"
+        title={tx('編輯', 'Edit')}
       >
         <span className="text-xs">✏️</span>
       </button>
       <button
         onClick={onDelete}
         className="p-1 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded"
-        title="刪除"
+        title={tx('刪除', 'Delete')}
       >
         <Trash2 className="w-4 h-4" />
       </button>
@@ -2496,6 +2518,7 @@ function PersonRow({
 }
 
 function NewPersonRow({ onSubmit }) {
+  const { t: tx } = useUiLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({
     name: '',
@@ -2511,7 +2534,7 @@ function NewPersonRow({ onSubmit }) {
         onClick={() => setOpen(true)}
         className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
       >
-        <Plus className="w-4 h-4" /> 加入長輩／賓客
+        <Plus className="w-4 h-4" /> {tx('加入長輩／賓客', 'Add elder / guest')}
       </button>
     );
   }
@@ -2523,7 +2546,7 @@ function NewPersonRow({ onSubmit }) {
           autoFocus
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          placeholder="姓名／稱謂 (例: 家翁 陳伯)"
+          placeholder={tx('姓名／稱謂 (例: 家翁 陳伯)', 'Name / title (e.g. husband\'s father Mr Chan)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <select
@@ -2532,7 +2555,7 @@ function NewPersonRow({ onSubmit }) {
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
           {Object.entries(RELATION_LABELS).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
+            <option key={k} value={k}>{tx(v, BIGDAY_EN[v])}</option>
           ))}
         </select>
         <select
@@ -2541,7 +2564,7 @@ function NewPersonRow({ onSubmit }) {
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
           {CEREMONY_GROUPS.map((g) => (
-            <option key={g.id} value={g.id}>{g.label}</option>
+            <option key={g.id} value={g.id}>{tx(g.label, BIGDAY_EN[g.label])}</option>
           ))}
         </select>
         <input
@@ -2549,13 +2572,13 @@ function NewPersonRow({ onSubmit }) {
           min="1"
           value={draft.order}
           onChange={(e) => setDraft({ ...draft, order: Number(e.target.value) || 1 })}
-          placeholder="第幾位"
+          placeholder={tx('第幾位', 'Order')}
           className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={draft.notes}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-          placeholder="備註 (例: 行動不便)"
+          placeholder={tx('備註 (例: 行動不便)', 'Notes (e.g. limited mobility)')}
           className="col-span-3 p-2 rounded-lg border border-slate-300 text-sm"
         />
       </div>
@@ -2564,7 +2587,7 @@ function NewPersonRow({ onSubmit }) {
           onClick={() => setOpen(false)}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={() => {
@@ -2581,7 +2604,7 @@ function NewPersonRow({ onSubmit }) {
           }}
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
         >
-          新增
+          {tx('新增', 'Add')}
         </button>
       </div>
     </div>
@@ -2624,6 +2647,7 @@ function youtubeId(url) {
 }
 
 function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, currentUserUid, showToast, ownerNames }) {
+  const { t: tx } = useUiLang();
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -2789,7 +2813,7 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        邊隻歌適合邊個時段用？有舊朋友或商戶建議嘅話可以加入，❤️ 愈多愈接近使用。
+        {tx('邊隻歌適合邊個時段用？有舊朋友或商戶建議嘅話可以加入，❤️ 愈多愈接近使用。', 'Which song fits which moment? Add suggestions from friends or vendors; more ❤️ means more likely to be used.')}
       </p>
 
       <div className="flex flex-col sm:flex-row gap-2">
@@ -2798,7 +2822,7 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜歌名 / 歌手..."
+            placeholder={tx('搜歌名 / 歌手...', 'Search song / artist...')}
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm"
           />
         </div>
@@ -2807,10 +2831,10 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
           onChange={(e) => setFilter(e.target.value)}
           className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
-          <option value="all">全部時段</option>
+          <option value="all">{tx('全部時段', 'All moments')}</option>
           {PLAYLIST_MOMENTS.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.e} {m.label}
+              {m.e} {tx(m.label, BIGDAY_EN[m.label])}
             </option>
           ))}
         </select>
@@ -2827,14 +2851,14 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按熱度排序（❤️ 數量）"
+            title={tx('按熱度排序（❤️ 數量）', 'Sort by ❤️ votes')}
           >
             <Flame className="w-4 h-4" />
             {/* 2026-07-23 — Show label on mobile. The button is
                 only ~50px tall and there's plenty of horizontal
                 room next to the search input above, so hiding the
                 text was unnecessary compression. */}
-            <span>熱度</span>
+            <span>{tx('熱度', 'Popular')}</span>
           </button>
           <button
             type="button"
@@ -2844,10 +2868,10 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
                 ? 'bg-rose-500 text-white'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
-            title="按自訂順序排序（用 ▲▼ 排列）"
+            title={tx('按自訂順序排序（用 ▲▼ 排列）', 'Sort by custom order (use ▲▼)')}
           >
             <GripVertical className="w-4 h-4" />
-            <span>自訂</span>
+            <span>{tx('自訂', 'Custom')}</span>
           </button>
         </div>
       </div>
@@ -2877,9 +2901,9 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
           <div key={id} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
               <span className="text-lg">{e}</span>
-              <span className="text-sm font-bold text-slate-700">{label}</span>
+              <span className="text-sm font-bold text-slate-700">{tx(label, BIGDAY_EN[label])}</span>
               <span className="ml-auto text-xs text-slate-500">
-                {list.length} 首
+                {list.length} {tx('首', 'songs')}
               </span>
             </div>
             {sortMode === 'manual' ? (
@@ -2893,7 +2917,7 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
                         onSave={(updated) => {
                           onUpsert(updated);
                           setEditing(null);
-                          showToast('✅ 歌曲已更新');
+                          showToast(tx('✅ 歌曲已更新', '✅ Song updated'));
                         }}
                         onCancel={() => setEditing(null)}
                         ownerNames={ownerNames}
@@ -2936,7 +2960,7 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
                       onSave={(updated) => {
                         onUpsert(updated);
                         setEditing(null);
-                        showToast('✅ 歌曲已更新');
+                        showToast(tx('✅ 歌曲已更新', '✅ Song updated'));
                       }}
                       onCancel={() => setEditing(null)}
                       ownerNames={ownerNames}
@@ -2971,7 +2995,7 @@ function PlaylistTab({ songs, onUpsert, onDelete, onReorder, onSetOrders, curren
 
       {songs?.length === 0 && (
         <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-          尚未有歌單建議。新增例如「陳奕迅 - 我甚麼都沒有」就會喺度出現。
+          {tx('尚未有歌單建議。新增例如「陳奕迅 - 我甚麼都沒有」就會喺度出現。', 'No song suggestions yet. Add one and it will show here.')}
         </div>
       )}
     </div>
@@ -3005,6 +3029,7 @@ function SongRow({
   // ownerNames is the raw {boyName, girlName} from the hook.
   ownerNames,
 }) {
+  const { t: tx } = useUiLang();
   const voted = (song.votes || []).includes(currentUserUid);
   const ytId = youtubeId(song.link);
 
@@ -3021,8 +3046,8 @@ function SongRow({
           type="button"
           {...dragHandleProps}
           className="flex-shrink-0 self-center flex items-center justify-center w-9 h-12 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-grab active:cursor-grabbing touch-none"
-          title="捉住拖動重新排列"
-          aria-label="拖動重新排列"
+          title={tx('捉住拖動重新排列', 'Drag to reorder')}
+          aria-label={tx('拖動重新排列', 'Drag to reorder')}
         >
           <GripVertical className="w-5 h-5" strokeWidth={2} />
         </button>
@@ -3034,8 +3059,8 @@ function SongRow({
             onClick={onMoveUp}
             disabled={isFirst}
             className="p-1.5 rounded-md hover:bg-rose-500 text-slate-600 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="向上移一個位置"
-            aria-label="向上移"
+            title={tx('向上移一個位置', 'Move up one')}
+            aria-label={tx('向上移', 'Move up')}
           >
             <ChevronUp className="w-5 h-5" strokeWidth={2.5} />
           </button>
@@ -3044,8 +3069,8 @@ function SongRow({
             onClick={onMoveDown}
             disabled={isLast}
             className="p-1.5 rounded-md hover:bg-rose-500 text-slate-600 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            title="向下移一個位置"
-            aria-label="向下移"
+            title={tx('向下移一個位置', 'Move down one')}
+            aria-label={tx('向下移', 'Move down')}
           >
             <ChevronDown className="w-5 h-5" strokeWidth={2.5} />
           </button>
@@ -3073,8 +3098,8 @@ function SongRow({
                 type="button"
                 onClick={() => onTogglePlay(song.id)}
                 className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-full p-1"
-                aria-label="停止播放"
-                title="停止播放"
+                aria-label={tx('停止播放', 'Stop')}
+                title={tx('停止播放', 'Stop')}
               >
                 <Pause className="w-3 h-3" />
               </button>
@@ -3084,8 +3109,8 @@ function SongRow({
               type="button"
               onClick={() => onTogglePlay(song.id)}
               className="block w-full relative aspect-video bg-slate-900 rounded-lg overflow-hidden group"
-              aria-label={`播放 ${song.title}`}
-              title={`播放 ${song.title}`}
+              aria-label={tx(`播放 ${song.title}`, `Play ${song.title}`)}
+              title={tx(`播放 ${song.title}`, `Play ${song.title}`)}
             >
               <img
                 src={`https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`}
@@ -3111,7 +3136,7 @@ function SongRow({
         <div className="text-xs text-slate-500 truncate">
           {song.artist || '—'}
           {song.suggestedByName && (
-            <span className="ml-2 text-rose-500">· 建議: {song.suggestedByName}</span>
+            <span className="ml-2 text-rose-500">· {tx('建議', 'Suggested by')}: {song.suggestedByName}</span>
           )}
           {song.ownerId && (
             <span className="ml-2 bg-rose-50 text-rose-700 px-1.5 py-0.5 rounded border border-rose-200">
@@ -3120,8 +3145,8 @@ function SongRow({
                 : song.ownerId === 'owner-girl' && ownerNames?.girlName
                 ? `👰 ${ownerNames.girlName}`
                 : song.ownerId === 'owner-boy'
-                ? '🤵 新郎'
-                : '👰 新娘'}
+                ? tx('🤵 新郎', '🤵 Groom')
+                : tx('👰 新娘', '👰 Bride')}
             </span>
           )}
         </div>
@@ -3133,7 +3158,7 @@ function SongRow({
         <button
           onClick={onVote}
           className={`text-base ${voted ? 'text-rose-500' : 'text-slate-300 hover:text-rose-500'}`}
-          title="投呢首歌一票"
+          title={tx('投呢首歌一票', 'Vote for this song')}
         >
           {voted ? '❤️' : '🤍'}
         </button>
@@ -3146,8 +3171,8 @@ function SongRow({
         <button
           onClick={onEdit}
           className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded flex-shrink-0"
-          title="編輯歌曲"
-          aria-label="編輯歌曲"
+          title={tx('編輯歌曲', 'Edit song')}
+          aria-label={tx('編輯歌曲', 'Edit song')}
         >
           <span className="text-xs">✏️</span>
         </button>
@@ -3163,6 +3188,7 @@ function SongRow({
 }
 
 function NewSongRow({ onSubmit, ownerNames }) {
+  const { t: tx } = useUiLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({
     title: '',
@@ -3180,7 +3206,7 @@ function NewSongRow({ onSubmit, ownerNames }) {
         onClick={() => setOpen(true)}
         className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
       >
-        <Plus className="w-4 h-4" /> 加入歌曲建議
+        <Plus className="w-4 h-4" /> {tx('加入歌曲建議', 'Suggest a song')}
       </button>
     );
   }
@@ -3193,13 +3219,13 @@ function NewSongRow({ onSubmit, ownerNames }) {
           required
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-          placeholder="歌名 (例: 我甚麼都沒有)"
+          placeholder={tx('歌名 (例: 我甚麼都沒有)', 'Song title')}
           className="col-span-7 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={draft.artist}
           onChange={(e) => setDraft({ ...draft, artist: e.target.value })}
-          placeholder="歌手"
+          placeholder={tx('歌手', 'Artist')}
           className="col-span-5 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <select
@@ -3209,33 +3235,33 @@ function NewSongRow({ onSubmit, ownerNames }) {
         >
           {PLAYLIST_MOMENTS.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.e} {m.label}
+              {m.e} {tx(m.label, BIGDAY_EN[m.label])}
             </option>
           ))}
         </select>
         <input
           value={draft.link}
           onChange={(e) => setDraft({ ...draft, link: e.target.value })}
-          placeholder="YouTube 連結 (可選)"
+          placeholder={tx('YouTube 連結 (可選)', 'YouTube link (optional)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={draft.suggestedByName}
           onChange={(e) => setDraft({ ...draft, suggestedByName: e.target.value })}
-          placeholder="誰建議? (例: 商戶 DJ Sam)"
+          placeholder={tx('誰建議? (例: 商戶 DJ Sam)', 'Suggested by? (e.g. DJ Sam)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={draft.notes}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-          placeholder="為何適合? (可選)"
+          placeholder={tx('為何適合? (可選)', 'Why it fits? (optional)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
       </div>
       {/* 2026-08-01 — owner pill row in the new-song editor. */}
       {(ownerNames?.boyName || ownerNames?.girlName) && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold text-slate-500 mr-1">屬於邊位</span>
+          <span className="text-[10px] font-bold text-slate-500 mr-1">{tx('屬於邊位', 'Whose')}</span>
           {ownerNames.boyName && (
             <button
               type="button"
@@ -3277,7 +3303,7 @@ function NewSongRow({ onSubmit, ownerNames }) {
           onClick={() => setOpen(false)}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={() => {
@@ -3288,7 +3314,7 @@ function NewSongRow({ onSubmit, ownerNames }) {
           }}
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700"
         >
-          新增
+          {tx('新增', 'Add')}
         </button>
       </div>
     </div>
@@ -3303,6 +3329,7 @@ function NewSongRow({ onSubmit, ownerNames }) {
  * the save path is shared with create.
  */
 function EditSongRow({ song, ownerNames, onSave, onCancel }) {
+  const { t: tx } = useUiLang();
   const [title, setTitle] = useState(song.title || '');
   const [artist, setArtist] = useState(song.artist || '');
   const [moment, setMoment] = useState(song.moment || 'entrance');
@@ -3340,13 +3367,13 @@ function EditSongRow({ song, ownerNames, onSave, onCancel }) {
   return (
     <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3 mx-4 my-2">
       <div className="flex items-center justify-between mb-1">
-        <div className="font-bold text-slate-800 text-sm">編輯歌曲</div>
+        <div className="font-bold text-slate-800 text-sm">{tx('編輯歌曲', 'Edit song')}</div>
         <button
           type="button"
           onClick={onCancel}
           disabled={saving}
           className="text-slate-400 hover:text-slate-600 p-1"
-          aria-label="關閉編輯"
+          aria-label={tx('關閉編輯', 'Close editor')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -3358,13 +3385,13 @@ function EditSongRow({ song, ownerNames, onSave, onCancel }) {
           autoFocus
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="歌名"
+          placeholder={tx('歌名', 'Song title')}
           className="col-span-7 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={artist}
           onChange={(e) => setArtist(e.target.value)}
-          placeholder="歌手"
+          placeholder={tx('歌手', 'Artist')}
           className="col-span-5 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <select
@@ -3374,26 +3401,26 @@ function EditSongRow({ song, ownerNames, onSave, onCancel }) {
         >
           {PLAYLIST_MOMENTS.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.e} {m.label}
+              {m.e} {tx(m.label, BIGDAY_EN[m.label])}
             </option>
           ))}
         </select>
         <input
           value={link}
           onChange={(e) => setLink(e.target.value)}
-          placeholder="YouTube 連結 (可選)"
+          placeholder={tx('YouTube 連結 (可選)', 'YouTube link (optional)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={suggestedByName}
           onChange={(e) => setSuggestedByName(e.target.value)}
-          placeholder="誰建議?"
+          placeholder={tx('誰建議?', 'Suggested by?')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="為何適合?"
+          placeholder={tx('為何適合?', 'Why it fits?')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
       </div>
@@ -3402,7 +3429,7 @@ function EditSongRow({ song, ownerNames, onSave, onCancel }) {
           so the editor doesn't render an empty row. */}
       {(ownerNames?.boyName || ownerNames?.girlName) && (
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] font-bold text-slate-500 mr-1">屬於邊位</span>
+          <span className="text-[10px] font-bold text-slate-500 mr-1">{tx('屬於邊位', 'Whose')}</span>
           {ownerNames.boyName && (
             <button
               type="button"
@@ -3439,14 +3466,14 @@ function EditSongRow({ song, ownerNames, onSave, onCancel }) {
           disabled={saving}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={handleSave}
           disabled={saving || !title.trim()}
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50"
         >
-          {saving ? '儲存中...' : '儲存'}
+          {saving ? tx('儲存中...', 'Saving...') : tx('儲存', 'Save')}
         </button>
       </div>
     </div>
@@ -3534,6 +3561,7 @@ export function WeddingDay({
   // guards the clear by id match. Optional; defaults to no-op.
   onFocusedCommentHandled = null,
 }) {
+  const { t: tx } = useUiLang();
   const [active, setActive] = useState('rundown');
 
   // Name-only people and roles, shared by 大日流程 and 物資: a name
@@ -3594,9 +3622,9 @@ export function WeddingDay({
             <ClipboardList className="w-7 h-7 text-rose-500" />
           </div>
           <div>
-            <h2 className="text-2xl font-black text-slate-800">Big Day 大日統籌</h2>
+            <h2 className="text-2xl font-black text-slate-800">{tx('Big Day 大日統籌', 'Big Day planner')}</h2>
             <p className="text-slate-500 text-sm mt-1">
-              流程、物資、敬茶名單、歌單 — 全部一個畫面搞掂。
+              {tx('流程、物資、敬茶名單、歌單 — 全部一個畫面搞掂。', 'Rundown, supplies, tea list and playlist, all in one place.')}
             </p>
           </div>
         </div>
