@@ -11,10 +11,13 @@
 // The vendor's UID is the doc ID in /vendors — so vendorSlug == uid.
 // Firestore query: where('vendorSlug', '==', user.uid).
 
+import { useUiLang } from '../lib/uiLang';
 import { useEffect, useMemo, useState } from 'react';
 import { Eye, Users, Image as ImageIcon, TrendingUp, Calendar, Loader2 } from 'lucide-react';
 import { collection, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+
+const RANGE_EN = { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', all: 'All time' };
 
 const DATE_RANGES = [
   { id: '7d', label: '最近 7 日', days: 7 },
@@ -23,7 +26,7 @@ const DATE_RANGES = [
   { id: 'all', label: '全部時間', days: null },
 ];
 
-function relTime(timestamp) {
+function relTime(timestamp, tx = (zh) => zh) {
   if (!timestamp) return '';
   let d;
   if (typeof timestamp === 'object' && typeof timestamp.toDate === 'function') {
@@ -35,14 +38,14 @@ function relTime(timestamp) {
   } else return '';
   const ms = Date.now() - d.getTime();
   const s = Math.floor(ms / 1000);
-  if (s < 60) return s + ' 秒前';
+  if (s < 60) return tx(s + ' 秒前', s + ' s ago');
   const m = Math.floor(s / 60);
-  if (m < 60) return m + ' 分鐘前';
+  if (m < 60) return tx(m + ' 分鐘前', m + ' min ago');
   const h = Math.floor(m / 60);
-  if (h < 24) return h + ' 小時前';
+  if (h < 24) return tx(h + ' 小時前', h + ' h ago');
   const dd = Math.floor(h / 24);
-  if (dd < 30) return dd + ' 日前';
-  return Math.floor(dd / 30) + ' 個月前';
+  if (dd < 30) return tx(dd + ' 日前', dd + ' days ago');
+  return tx(Math.floor(dd / 30) + ' 個月前', Math.floor(dd / 30) + ' months ago');
 }
 
 function formatDateTime(timestamp) {
@@ -83,6 +86,7 @@ function anonymizeViewer(viewerUid, vendorUid) {
 }
 
 export function VendorPortfolioAnalytics({ user, vendorUid }) {
+  const { t: tx } = useUiLang();
   const [range, setRange] = useState('30d');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -190,7 +194,7 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
 
   if (!user?.uid || !vendorUid) {
     return (
-      <div className="p-8 text-center text-slate-500">請先登入商戶帳戶。</div>
+      <div className="p-8 text-center text-slate-500">{tx('請先登入商戶帳戶。', 'Sign in to your vendor account first.')}</div>
     );
   }
 
@@ -201,10 +205,10 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
         <div>
           <h2 className="text-2xl font-black text-slate-800 flex items-center gap-2">
             <TrendingUp className="w-6 h-6 text-emerald-500" />
-            作品集瀏覽分析
+            {tx('作品集瀏覽分析', 'Portfolio analytics')}
           </h2>
           <p className="text-slate-500 text-sm mt-1">
-            邊張作品集相片最多人睇？哪類客人最有興趣？
+            {tx('邊張作品集相片最多人睇？哪類客人最有興趣？', 'Which portfolio photos get the most views, and who is most interested?')}
           </p>
         </div>
 
@@ -220,7 +224,7 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {r.label}
+              {tx(r.label, RANGE_EN[r.id])}
             </button>
           ))}
         </div>
@@ -236,51 +240,51 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-bold mb-1">
-            <Eye className="w-4 h-4" /> 總瀏覽次數
+            <Eye className="w-4 h-4" /> {tx('總瀏覽次數', 'Total views')}
           </div>
           <div className="text-3xl font-black text-slate-800">
             {loading ? '—' : aggregated.totalViews.toLocaleString()}
           </div>
-          <p className="text-xs text-slate-400 mt-1">作品集相片被開過幾多次</p>
+          <p className="text-xs text-slate-400 mt-1">{tx('作品集相片被開過幾多次', 'How many times portfolio photos were opened')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-bold mb-1">
-            <Users className="w-4 h-4" /> 不重複訪客
+            <Users className="w-4 h-4" /> {tx('不重複訪客', 'Unique visitors')}
           </div>
           <div className="text-3xl font-black text-slate-800">
             {loading ? '—' : aggregated.uniqueViewers.toLocaleString()}
           </div>
-          <p className="text-xs text-slate-400 mt-1">每位 user 只算一次</p>
+          <p className="text-xs text-slate-400 mt-1">{tx('每位 user 只算一次', 'Each user counted once')}</p>
         </div>
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-bold mb-1">
-            <ImageIcon className="w-4 h-4" /> 最熱門相片
+            <ImageIcon className="w-4 h-4" /> {tx('最熱門相片', 'Top photo')}
           </div>
           <div className="text-3xl font-black text-slate-800 truncate">
             {loading
               ? '—'
               : aggregated.topImage
-              ? `${aggregated.topImage.count} 次`
+              ? tx(`${aggregated.topImage.count} 次`, `${aggregated.topImage.count} views`)
               : '—'}
           </div>
           <p className="text-xs text-slate-400 mt-1 truncate">
             {aggregated.topImage
-              ? `第 ${aggregated.topImage.index + 1} 張相`
-              : '未有瀏覽紀錄'}
+              ? tx(`第 ${aggregated.topImage.index + 1} 張相`, `Photo ${aggregated.topImage.index + 1}`)
+              : tx('未有瀏覽紀錄', 'No views yet')}
           </p>
         </div>
       </div>
 
       {loading ? (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center text-slate-500 flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin" /> 載入分析中...
+          <Loader2 className="w-5 h-5 animate-spin" /> {tx('載入分析中...', 'Loading analytics...')}
         </div>
       ) : views.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center">
           <ImageIcon className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <h3 className="font-bold text-slate-700 mb-1">尚未有瀏覽紀錄</h3>
+          <h3 className="font-bold text-slate-700 mb-1">{tx('尚未有瀏覽紀錄', 'No views yet')}</h3>
           <p className="text-sm text-slate-500 max-w-sm mx-auto">
-            當有客人點開你嘅作品集相片放大睇，就會喺度見到統計。
+            {tx('當有客人點開你嘅作品集相片放大睇，就會喺度見到統計。', 'Stats appear here once couples open your portfolio photos.')}
           </p>
         </div>
       ) : (
@@ -289,7 +293,7 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
             <h3 className="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-emerald-500" />
-              Top 10 最熱門相片
+              {tx('Top 10 最熱門相片', 'Top 10 photos')}
             </h3>
             <div className="space-y-3">
               {aggregated.images.map((img, idx) => (
@@ -307,10 +311,10 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-baseline justify-between gap-2 mb-1">
                       <p className="text-sm font-bold text-slate-700 truncate">
-                        第 {img.index + 1} 張
+                        {tx(`第 ${img.index + 1} 張`, `Photo ${img.index + 1}`)}
                       </p>
                       <p className="text-xs text-slate-500 font-mono">
-                        {img.count} 次
+                        {img.count} {tx('次', 'views')}
                       </p>
                     </div>
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -329,10 +333,10 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
           <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
             <h3 className="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
               <Users className="w-4 h-4 text-emerald-500" />
-              最近訪客 (匿名)
+              {tx('最近訪客 (匿名)', 'Recent visitors (anonymous)')}
             </h3>
             {aggregated.recentViewers.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-6">未有訪客</p>
+              <p className="text-sm text-slate-400 text-center py-6">{tx('未有訪客', 'No visitors yet')}</p>
             ) : (
               <ul className="space-y-2">
                 {aggregated.recentViewers.map((v) => (
@@ -351,7 +355,7 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
                     <div className="text-xs text-slate-500 flex items-center gap-1 flex-shrink-0">
                       <Calendar className="w-3 h-3" />
                       <span title={formatDateTime(v.ts)}>
-                        {relTime(v.ts)}
+                        {relTime(v.ts, tx)}
                       </span>
                     </div>
                   </li>
@@ -359,7 +363,7 @@ export function VendorPortfolioAnalytics({ user, vendorUid }) {
               </ul>
             )}
             <p className="text-xs text-slate-400 mt-4 leading-relaxed">
-              為咗保護客人私隱，每位訪客會用 6 位 hash tag 顯示 — 你可以認得「之前睇過嘅 3 月新人」返轉頭嚟，但睇唔到佢真正身份。
+              {tx('為咗保護客人私隱，每位訪客會用 6 位 hash tag 顯示 — 你可以認得「之前睇過嘅 3 月新人」返轉頭嚟，但睇唔到佢真正身份。', 'To protect privacy, each visitor shows as a 6-character tag. You can spot a returning visitor, but not who they are.')}
             </p>
           </div>
         </div>

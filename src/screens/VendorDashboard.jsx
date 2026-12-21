@@ -37,7 +37,7 @@ import {
   History,
   ChevronUp,
 } from 'lucide-react';
-import { getVendorCategoryLabel } from '../lib/config';
+import { categoryLabelFor, getVendorCategoryLabel } from '../lib/config';
 import { VendorClaimOtherEmail } from '../components/VendorClaimOtherEmail';
 
 // Projection startTime is millis (vendorProjectionPure). Older
@@ -519,14 +519,14 @@ export function VendorDashboard({
   // wiring is silent (the button just won't open a modal).
   onReportDelay = null,
 }) {
-  const { t: tx } = useUiLang();
+  const { t: tx, lang } = useUiLang();
   const vendorName = vendor?.name || tx('（未設定商戶名稱）', '(No business name set)');
   // 2026-07-15 — hierarchical category: getVendorCategoryLabel resolves
   // (category, subcategory) to "婚宴場地 · 酒店宴會廳" etc. Falls back
   // to the flat TASK_CATEGORIES label for legacy docs that have no
   // subcategory yet.
   const categoryLabel = vendor?.category
-    ? ` · ${getVendorCategoryLabel(vendor.category, vendor.subcategory)}`
+    ? ` · ${categoryLabelFor(getVendorCategoryLabel(vendor.category, vendor.subcategory), lang)}`
     : '';
   const hasName = Boolean(vendor?.name && vendor.name.trim().length >= 2);
 
@@ -1136,7 +1136,7 @@ function formatPostedAt(postedAt, tx = (zh) => zh) {
  *     completion. The couple can still uncheck to override.
  */
 function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
-  const { t: tx } = useUiLang();
+  const { t: tx, lang } = useUiLang();
   const statusId = task.status || 'pending';
   const status = STATUS_BY_ID[statusId] || STATUS_BY_ID.pending;
   const StatusIcon = status.Icon;
@@ -1201,10 +1201,10 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
             {task.category && (
               <span>
                 📂{' '}
-                {getVendorCategoryLabel(
+                {categoryLabelFor(getVendorCategoryLabel(
                   task.category.split('.')[0],
                   task.category.split('.')[1],
-                )}
+                ), lang)}
               </span>
             )}
             {task.dueDate && (

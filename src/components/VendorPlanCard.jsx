@@ -3,6 +3,7 @@
 // The Android app shows the status only: no prices and no way to pay.
 
 import { useEffect, useState } from 'react';
+import { useUiLang } from '../lib/uiLang';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { BadgeCheck, Check } from 'lucide-react';
 import { db, appId } from '../lib/firebase';
@@ -21,21 +22,40 @@ import {
 
 const money = (n) => `HK$${n.toLocaleString('en-US')}`;
 
-function statusText(plan) {
+const PLAN_LABELS_EN = { free: 'Basic', pro: 'Pro Verified', premium: 'Premium' };
+const PLAN_FEATURES_EN = {
+  pro: ['Up to 100 portfolio items', 'Verified vendor badge', 'Unlimited quotes', 'Shown in AI matching', 'Basic performance stats'],
+  premium: ['Everything in Pro', 'Priority “Recommended” placement in the vendor guide'],
+};
+
+function statusText(plan, tx = (zh) => zh) {
   if (plan.status === 'free') {
-    return `永久免費。每月可報價 ${FREE_QUOTES_PER_MONTH} 次，今個月已用 ${quotesUsed(plan)} 次；回覆訊息冇限制。作品集會保留，商戶指南顯示頭 5 項。`;
+    return tx(
+      `永久免費。每月可報價 ${FREE_QUOTES_PER_MONTH} 次，今個月已用 ${quotesUsed(plan)} 次；回覆訊息冇限制。作品集會保留，商戶指南顯示頭 5 項。`,
+      `Free forever. ${FREE_QUOTES_PER_MONTH} quotes a month, ${quotesUsed(plan)} used this month; replies are unlimited. Your portfolio is kept, and the vendor guide shows the first 5 items.`,
+    );
   }
   if (!plan.until) {
     const waiting = plan.payments?.some((p) => p.tier === 'pro' && !p.voided);
-    return `試用最少 ${TRIAL_DAYS} 日，而且收到 ${TRIAL_ENQUIRIES} 個新人查詢先會完結。而家收到 ${plan.trialEnquiries?.length || 0} 個。完結前會先通知你。${waiting ? '已付款嘅 Pro 會喺試用完結後先開始計。' : ''}`;
+    const got = plan.trialEnquiries?.length || 0;
+    return tx(
+      `試用最少 ${TRIAL_DAYS} 日，而且收到 ${TRIAL_ENQUIRIES} 個新人查詢先會完結。而家收到 ${got} 個。完結前會先通知你。${waiting ? '已付款嘅 Pro 會喺試用完結後先開始計。' : ''}`,
+      `The trial lasts at least ${TRIAL_DAYS} days and ends only after ${TRIAL_ENQUIRIES} enquiries from couples. You have ${got} so far. We will tell you before it ends.${waiting ? ' Your paid Pro starts when the trial ends.' : ''}`,
+    );
   }
-  const left = `尚餘 ${daysLeft(plan.until)} 日，至 ${lastDay(plan.until)}`;
-  if (!plan.coveredUntil) return `${left}。之後會返回免費 Pro 試用。`;
-  if (plan.coveredUntil > plan.until) return `${left}。之後仲有已付款嘅日數，至 ${lastDay(plan.coveredUntil)}。`;
-  return `${left}。之後會轉為免費基本版，唔會自動收費。`;
+  const days = daysLeft(plan.until);
+  const end = lastDay(plan.until);
+  const left = tx(`尚餘 ${days} 日，至 ${end}`, `${days} days left, until ${end}`);
+  if (!plan.coveredUntil) return tx(`${left}。之後會返回免費 Pro 試用。`, `${left}. After that you go back to the free Pro trial.`);
+  if (plan.coveredUntil > plan.until) {
+    const paidEnd = lastDay(plan.coveredUntil);
+    return tx(`${left}。之後仲有已付款嘅日數，至 ${paidEnd}。`, `${left}. Then your paid days run until ${paidEnd}.`);
+  }
+  return tx(`${left}。之後會轉為免費基本版，唔會自動收費。`, `${left}. After that you move to the free Basic plan. You will not be charged automatically.`);
 }
 
 export function VendorPlanCard({ vendor }) {
+  const { t: tx } = useUiLang();
   const uid = vendor?.vendorUid || vendor?.id;
   const planned = Boolean(vendor?.planTier);
   const [plan, setPlan] = useState(null);
@@ -68,17 +88,17 @@ export function VendorPlanCard({ vendor }) {
 
   return (
     <section
-      aria-label="商戶計劃"
+      aria-label={tx('商戶計劃', 'Vendor plan')}
       className={`mb-6 rounded-2xl border p-5 shadow-sm ${soon ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}
     >
       <div className="flex items-start gap-3">
         <BadgeCheck className="w-6 h-6 text-emerald-600 flex-shrink-0" />
         <div className="min-w-0">
           <h2 className="font-black text-slate-800">
-            {PLAN_LABELS[plan.tier] || plan.tier}
-            {plan.status === 'trial' && '（免費試用）'}
+            {tx(PLAN_LABELS[plan.tier] || plan.tier, PLAN_LABELS_EN[plan.tier])}
+            {plan.status === 'trial' && tx('（免費試用）', ' (free trial)')}
           </h2>
-          <p className="text-sm text-slate-600 mt-1">{statusText(plan)}</p>
+          <p className="text-sm text-slate-600 mt-1">{statusText(plan, tx)}</p>
         </div>
       </div>
 
@@ -89,7 +109,7 @@ export function VendorPlanCard({ vendor }) {
           onClick={() => setOpen((v) => !v)}
           className="mt-4 min-h-[44px] px-4 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-700"
         >
-          {open ? '收起' : '查看計劃同付款方法'}
+          {open ? tx('收起', 'Hide') : tx('查看計劃同付款方法', 'See plans and how to pay')}
         </button>
       )}
 
@@ -98,15 +118,15 @@ export function VendorPlanCard({ vendor }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {['pro', 'premium'].map((tier) => (
               <div key={tier} className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="font-bold text-slate-800">{PLAN_LABELS[tier]}</h3>
+                <h3 className="font-bold text-slate-800">{tx(PLAN_LABELS[tier], PLAN_LABELS_EN[tier])}</h3>
                 <p className="text-sm text-slate-700 mt-1">
-                  每月 {money(PLAN_PRICES[tier][1])}，或每年 {money(PLAN_PRICES[tier][12])}
+                  {tx(`每月 ${money(PLAN_PRICES[tier][1])}，或每年 ${money(PLAN_PRICES[tier][12])}`, `${money(PLAN_PRICES[tier][1])} a month, or ${money(PLAN_PRICES[tier][12])} a year`)}
                 </p>
                 <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
-                  {PLAN_FEATURES[tier].map((f) => (
+                  {PLAN_FEATURES[tier].map((f, i) => (
                     <li key={f} className="flex gap-2">
                       <Check className="w-4 h-4 mt-0.5 text-emerald-600 flex-shrink-0" />
-                      {f}
+                      {tx(f, PLAN_FEATURES_EN[tier]?.[i])}
                     </li>
                   ))}
                 </ul>
@@ -114,18 +134,19 @@ export function VendorPlanCard({ vendor }) {
             ))}
           </div>
           <div className="mt-4 text-sm text-slate-700 leading-relaxed">
-            <h3 className="font-bold text-slate-800">付款方法</h3>
+            <h3 className="font-bold text-slate-800">{tx('付款方法', 'How to pay')}</h3>
             {pay?.fpsId && (
               <p>
-                轉數快 FPS ID：<strong className="select-all">{pay.fpsId}</strong>
+                {tx('轉數快 FPS ID：', 'FPS ID: ')}<strong className="select-all">{pay.fpsId}</strong>
                 {pay.fpsAccountName ? `（${pay.fpsAccountName}）` : ''}
               </p>
             )}
             <p>
-              {pay?.fpsId ? '過數後' : '想升級或續期，'}請將
-              {pay?.fpsId ? '收據、' : ''}商戶名稱同所選計劃電郵至{' '}
+              {pay?.fpsId
+                ? tx('過數後請將收據、商戶名稱同所選計劃電郵至', 'After paying, email the receipt, your business name and the plan you chose to')
+                : tx('想升級或續期，請將商戶名稱同所選計劃電郵至', 'To upgrade or renew, email your business name and the plan you chose to')}{' '}
               <a className="underline" href="mailto:support@savetheday.io">support@savetheday.io</a>
-              ，我哋確認後會為你開通。
+              {tx('，我哋確認後會為你開通。', '. We will turn it on once we confirm.')}
             </p>
           </div>
         </div>
