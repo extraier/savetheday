@@ -1,7 +1,8 @@
 /**
  * Admin Telegram alerts. When a couple submits something only the
  * admin can approve (an IG/FB post for a free unlock, or a payment
- * receipt), send a short message to the admin's Telegram chat.
+ * receipt), or a merchant applies to join, send a short message to the
+ * admin's Telegram chat.
  *
  * Both values are Secret Manager secrets set by the admin:
  *   TELEGRAM_ALERT_BOT_TOKEN — the bot that sends
@@ -14,7 +15,11 @@ import { defineSecret } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/v2';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { paymentReceiptAlert, socialProofAlert } from './adminAlerts.pure';
+import {
+  paymentReceiptAlert,
+  socialProofAlert,
+  vendorApplicationAlert,
+} from './adminAlerts.pure';
 
 if (getApps().length === 0) initializeApp();
 
@@ -78,5 +83,17 @@ export const onPaymentReceiptSubmitted = onDocumentCreated(
     if (!receipt || receipt.status !== 'pending') return;
     const name = await eventName(event.params.appId, event.params.uid, receipt.eventId);
     await send(paymentReceiptAlert(receipt, name));
+  },
+);
+
+// New merchant application. applyAsVendor and claimAndApplyAsVendor both
+// create vendors/{uid} with status 'pending'; admin seed imports have no
+// status and so do not alert. Created-only, so edits never re-alert.
+export const onVendorApplicationSubmitted = onDocumentCreated(
+  options('vendors/{vendorUid}'),
+  async (event) => {
+    const vendor = event.data?.data();
+    if (!vendor || vendor.status !== 'pending') return;
+    await send(vendorApplicationAlert(vendor));
   },
 );

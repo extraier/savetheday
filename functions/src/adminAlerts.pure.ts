@@ -60,3 +60,23 @@ export function paymentReceiptAlert(receipt: Record<string, unknown>, eventName:
   lines.push(ADMIN_HINT);
   return lines.join('\n');
 }
+
+export const VENDOR_ADMIN_HINT = '去 savetheday.io → Admin → 🛍️ 商戶控制台（篩「待審批」）';
+
+export function vendorApplicationAlert(vendor: Record<string, unknown>): string {
+  const lines = ['🏪 新商戶申請', `名稱：${clip(vendor.name, 80) || '（冇填）'}`];
+  const category = [clip(vendor.category, 40), clip(vendor.subcategory, 40)].filter(Boolean).join(' · ');
+  if (category) lines.push(`類別：${category}`);
+  const area = Array.isArray(vendor.serviceArea)
+    ? vendor.serviceArea.map((a) => clip(a, 20)).filter(Boolean).slice(0, 5).join('、')
+    : clip(vendor.serviceArea, 60);
+  if (area) lines.push(`服務地區：${area}`);
+  const min = money(vendor.priceMin);
+  const max = money(vendor.priceMax);
+  if (min !== null || max !== null) lines.push(`價錢：HK$${min ?? '?'}–${max ?? (vendor.openEnded ? '以上' : '?')}`);
+  const photos = Array.isArray(vendor.portfolio) ? vendor.portfolio.length : 0;
+  lines.push(`作品相：${photos} 張`);
+  if (typeof vendor.originalSlug === 'string' && vendor.originalSlug) lines.push('（認領咗預設商戶專頁）');
+  lines.push(VENDOR_ADMIN_HINT);
+  return lines.join('\n');
+}
