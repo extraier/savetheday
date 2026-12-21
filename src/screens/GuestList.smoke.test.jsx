@@ -8,8 +8,9 @@
 // (desktop, hidden md:block). JSDOM doesn't respect Tailwind's
 // responsive breakpoints so both layouts appear in the DOM
 // during tests, so the assertions must use getAllByText.
-import { describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, it, expect } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { setUiLang } from '../lib/uiLang';
 import { GuestList } from './GuestList';
 
 const baseProps = {
@@ -134,4 +135,14 @@ describe('GuestList RSVP', () => {
     expect(within(container).getByRole('button', { name: '開放 RSVP' })).toBeTruthy();
     expect(within(container).queryByText('未回覆')).toBeNull();
   });
+
+  it('shows English labels but keeps the stored group values in Chinese', () => {
+    act(() => setUiLang('en'));
+    render(<GuestList {...baseProps} />);
+    expect(screen.getAllByText('Add guest').length).toBeGreaterThan(0);
+    const option = screen.getAllByRole('option', { name: "Groom's family" })[0];
+    expect(option.value).toBe('男家親戚');
+  });
 });
+
+afterEach(() => act(() => setUiLang('zh')));
