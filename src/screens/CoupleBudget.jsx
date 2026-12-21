@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { Wallet, PieChart, CheckCircle2, Circle, Pencil, Save, X, ExternalLink } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { formatMoney } from '../lib/format';
@@ -13,6 +14,7 @@ export function CoupleBudget({
   onSelectTask,
   onToggleTask,
 }) {
+  const { t: tx } = useUiLang();
   // 2026-07-24 — totalSpent is now the sum of actualCost (completed)
   // + estimatedCost (not completed). totalPaid and totalCommitted are
   // also passed down so the UI can show the breakdown. The "剩餘可分配"
@@ -25,27 +27,27 @@ export function CoupleBudget({
     <div className="max-w-5xl mx-auto mt-8 animate-in slide-in-from-bottom-4 duration-500">
       <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 mb-8">
         <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center gap-2">
-          <Wallet className="w-7 h-7 text-rose-500" /> 預算管理與明細
+          <Wallet className="w-7 h-7 text-rose-500" /> {tx('預算管理與明細', 'Budget and details')}
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {canEdit ? (
             <EditableBudgetCard value={totalBudget} onSave={onSaveBudget} />
           ) : (
-            <SummaryCard label="總預算目標 (HKD)" value={`$${totalBudget.toLocaleString()}`} tone="slate" />
+            <SummaryCard label={tx('總預算目標 (HKD)', 'Total budget (HKD)')} value={`$${totalBudget.toLocaleString()}`} tone="slate" />
           )}
           <SummaryCard
-            label="已預留預算 (含未付款)"
+            label={tx('已預留預算 (含未付款)', 'Committed (incl. unpaid)')}
             value={`$${totalSpent.toLocaleString()}`}
             tone="rose"
             subtitle={totalPaid > 0 || totalCommitted > 0 ? (
               <span className="text-xs font-normal text-slate-500">
-                已付 ${totalPaid.toLocaleString()} · 籌備中 ${totalCommitted.toLocaleString()}
+                {tx('已付', 'Paid')} ${totalPaid.toLocaleString()} · {tx('籌備中', 'Planned')} ${totalCommitted.toLocaleString()}
               </span>
             ) : null}
           />
           <SummaryCard
-            label="剩餘可分配"
+            label={tx('剩餘可分配', 'Left to allocate')}
             value={`$${totalRemaining.toLocaleString()}`}
             tone={totalRemaining < 0 ? 'red' : 'emerald'}
           />
@@ -54,7 +56,7 @@ export function CoupleBudget({
         <div className="mb-10 bg-slate-50 p-5 rounded-xl border border-slate-100">
           <div className="flex justify-between text-sm mb-2">
             <span className="font-bold text-slate-700 flex items-center gap-2">
-              <PieChart className="w-4 h-4" />預算消耗進度
+              <PieChart className="w-4 h-4" />{tx('預算消耗進度', 'Budget used')}
             </span>
             <span className="font-black text-slate-800">{budgetPercentage}%</span>
           </div>
@@ -70,9 +72,9 @@ export function CoupleBudget({
 
         <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
           <div className="hidden sm:grid grid-cols-12 gap-4 p-4 bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
-            <div className="col-span-6">項目</div>
-            <div className="col-span-2 text-center">狀態</div>
-            <div className="col-span-4 text-right">金額 (HKD)</div>
+            <div className="col-span-6">{tx('項目', 'Item')}</div>
+            <div className="col-span-2 text-center">{tx('狀態', 'Status')}</div>
+            <div className="col-span-4 text-right">{tx('金額 (HKD)', 'Amount (HKD)')}</div>
           </div>
           <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto custom-scrollbar">
             {tasks.map((task) => (
@@ -92,6 +94,7 @@ export function CoupleBudget({
 }
 
 function EditableBudgetCard({ value, onSave }) {
+  const { t: tx } = useUiLang();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
   const [saving, setSaving] = useState(false);
@@ -115,11 +118,11 @@ function EditableBudgetCard({ value, onSave }) {
     const cleaned = draft.replace(/[^0-9]/g, '');
     const num = Number(cleaned);
     if (!cleaned || Number.isNaN(num) || num < 0) {
-      setError('請輸入有效金額');
+      setError(tx('請輸入有效金額', 'Enter a valid amount'));
       return;
     }
     if (num > 100_000_000) {
-      setError('金額過大，請檢查');
+      setError(tx('金額過大，請檢查', 'Amount too large; please check'));
       return;
     }
     setSaving(true);
@@ -127,7 +130,7 @@ function EditableBudgetCard({ value, onSave }) {
       await onSave(num);
       setEditing(false);
     } catch (e) {
-      setError(e?.message || '儲存失敗');
+      setError(e?.message || tx('儲存失敗', 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -176,14 +179,14 @@ function EditableBudgetCard({ value, onSave }) {
   return (
     <div className="rounded-xl p-5 border shadow-sm bg-slate-50 border-slate-200 text-slate-800 relative">
       <p className="text-sm mb-1 font-bold flex items-center justify-between">
-        <span>總預算目標 (HKD)</span>
+        <span>{tx('總預算目標 (HKD)', 'Total budget (HKD)')}</span>
         {!editing && (
           <button
             type="button"
             onClick={() => setEditing(true)}
-            aria-label="編輯總預算"
+            aria-label={tx('編輯總預算', 'Edit total budget')}
             className="ml-2 inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors"
-            title="編輯總預算"
+            title={tx('編輯總預算', 'Edit total budget')}
           >
             <Pencil className="w-4 h-4" />
           </button>
@@ -216,7 +219,7 @@ function EditableBudgetCard({ value, onSave }) {
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              {saving ? '儲存中...' : '儲存'}
+              {saving ? tx('儲存中...', 'Saving...') : tx('儲存', 'Save')}
             </button>
             <button
               type="button"
@@ -225,10 +228,10 @@ function EditableBudgetCard({ value, onSave }) {
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
             >
               <X className="w-4 h-4" />
-              取消
+              {tx('取消', 'Cancel')}
             </button>
           </div>
-          <p className="text-[10px] text-slate-400 mt-2">Enter 儲存 / Esc 取消</p>
+          <p className="text-[10px] text-slate-400 mt-2">{tx('Enter 儲存 / Esc 取消', 'Enter to save / Esc to cancel')}</p>
         </div>
       ) : (
         <p className="text-3xl font-black">${value.toLocaleString()}</p>
@@ -253,6 +256,7 @@ function EditableBudgetCard({ value, onSave }) {
  * there's an onSelect handler, so users discover the click affordance.
  */
 function BudgetItemRow({ task, canEdit, onToggle, onSelect }) {
+  const { t: tx } = useUiLang();
   const canNavigate = typeof onSelect === 'function';
   const canToggle = canEdit && typeof onToggle === 'function';
 
@@ -265,7 +269,7 @@ function BudgetItemRow({ task, canEdit, onToggle, onSelect }) {
     <div
       role={canNavigate ? 'button' : undefined}
       onClick={canNavigate ? onSelect : undefined}
-      title={canNavigate ? '前往任務清單編輯金額' : undefined}
+      title={canNavigate ? tx('前往任務清單編輯金額', 'Edit the amount in the checklist') : undefined}
       className={`w-full text-left grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-4 p-4 bg-white items-center transition-colors group ${
         canNavigate ? 'hover:bg-rose-50/40 cursor-pointer' : ''
       }`}
@@ -280,8 +284,8 @@ function BudgetItemRow({ task, canEdit, onToggle, onSelect }) {
                 ? 'hover:bg-green-100'
                 : 'hover:bg-amber-100'
             }`}
-            title={task.isCompleted ? '點擊改回籌備中' : '點擊標記為已確認（已付款）'}
-            aria-label={task.isCompleted ? '取消完成' : '標記完成'}
+            title={task.isCompleted ? tx('點擊改回籌備中', 'Tap to set back to planned') : tx('點擊標記為已確認（已付款）', 'Tap to mark confirmed (paid)')}
+            aria-label={task.isCompleted ? tx('取消完成', 'Mark not done') : tx('標記完成', 'Mark done')}
           >
             {task.isCompleted ? (
               <CheckCircle2 className="w-5 h-5 text-green-500" />
@@ -302,11 +306,11 @@ function BudgetItemRow({ task, canEdit, onToggle, onSelect }) {
       <div className="sm:col-span-2 sm:text-center pl-8 sm:pl-0">
         {task.isCompleted ? (
           <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded">
-            已確認 (已付款)
+            {tx('已確認 (已付款)', 'Confirmed (paid)')}
           </span>
         ) : (
           <span className="bg-amber-100 text-amber-700 text-xs font-bold px-2 py-1 rounded">
-            籌備中 (預算)
+            {tx('籌備中 (預算)', 'Planned (budget)')}
           </span>
         )}
       </div>

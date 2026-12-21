@@ -8,6 +8,7 @@
 // summary that flips from green to red when the operator
 // types over the cap.
 
+import { useUiLang } from '../lib/uiLang';
 import { useState } from 'react';
 import { computeBudget, formatHKD } from '../lib/seatingPure';
 import { modalBackdrop, modalCard, btnGhost, btnPrimary } from './seatingModalStyles';
@@ -21,6 +22,7 @@ export default function BudgetSheet({
   onSave,
   onCancel,
 }) {
+  const { t: tx } = useUiLang();
   const [cph, setCph] = useState(costPerHead);
   const [cap, setCap] = useState(budgetCap);
   // Live re-compute as the operator types. We pass empty
@@ -35,14 +37,14 @@ export default function BudgetSheet({
         style={{ ...modalCard, maxWidth: 480 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ marginTop: 0, color: '#0F766E' }}>💰 預算設定</h3>
+        <h3 style={{ marginTop: 0, color: '#0F766E' }}>{tx('💰 預算設定', '💰 Budget settings')}</h3>
         <p style={{ color: '#64748B', fontSize: 13 }}>
-          設定每位賓客成本同預算上限。已分配嘅賓客數 × 成本 = 預估支出。
+          {tx('設定每位賓客成本同預算上限。已分配嘅賓客數 × 成本 = 預估支出。', 'Set the cost per guest and a budget cap. Seated guests × cost = estimated cost.')}
         </p>
         <div style={{ marginTop: 12, display: 'grid', gap: 12 }}>
           <label style={{ display: 'block' }}>
             <span style={{ fontSize: 12, color: '#475569', display: 'block', marginBottom: 4 }}>
-              每人成本 (HKD)
+              {tx('每人成本 (HKD)', 'Cost per guest (HKD)')}
             </span>
             <input
               type="number"
@@ -58,12 +60,12 @@ export default function BudgetSheet({
               }}
             />
             <span style={{ fontSize: 11, color: '#94A3B8' }}>
-              預設 $800 (HK 中式婚宴標準)
+              {tx('預設 $800 (HK 中式婚宴標準)', 'Default $800 (typical HK Chinese banquet)')}
             </span>
           </label>
           <label style={{ display: 'block' }}>
             <span style={{ fontSize: 12, color: '#475569', display: 'block', marginBottom: 4 }}>
-              預算上限 (HKD) — 留 0 = 不設上限
+              {tx('預算上限 (HKD) — 留 0 = 不設上限', 'Budget cap (HKD), 0 = no cap')}
             </span>
             {/* P13.4.1 refine — preset cap chips. Most HK banquet
                 costs land in $50-200k. One tap sets the cap
@@ -118,7 +120,7 @@ export default function BudgetSheet({
                   cursor: 'pointer',
                 }}
               >
-                自訂
+                {tx('自訂', 'Custom')}
               </button>
             </div>
             <input
@@ -147,31 +149,31 @@ export default function BudgetSheet({
             }}
           >
             <div>
-              <strong>已分配 {summary.totalFilled} 人</strong>
+              <strong>{tx(`已分配 ${summary.totalFilled} 人`, `${summary.totalFilled} seated`)}</strong>
               <span style={{ color: '#64748B' }}>
-                {' '}/ {summary.totalCapacity} 位
+                {' '}/ {summary.totalCapacity} {tx('位', 'seats')}
               </span>
             </div>
             <div style={{ marginTop: 4 }}>
-              預估支出:{' '}
+              {tx('預估支出:', 'Estimated cost:')}{' '}
               <strong>{formatHKD(summary.projectedCost)}</strong>
             </div>
             {cap > 0 && (
               <div style={{ marginTop: 4, color: live.overBudget ? '#991B1B' : '#065F46' }}>
-                {live.overBudget ? '⚠️ 超支' : '✓ 在預算內'} · 餘額{' '}
+                {live.overBudget ? tx('⚠️ 超支', '⚠️ Over budget') : tx('✓ 在預算內', '✓ Within budget')} · {tx('餘額', 'Remaining')}{' '}
                 {formatHKD(Math.abs(live.remaining))} ({100 - live.percentUsed}%)
               </div>
             )}
           </div>
         </div>
         <div style={{ marginTop: 16, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button onClick={onCancel} style={btnGhost}>取消</button>
+          <button onClick={onCancel} style={btnGhost}>{tx('取消', 'Cancel')}</button>
           <button
             onClick={save}
             data-testid="budget-save"
             style={btnPrimary}
           >
-            💾 儲存
+            💾 {tx('儲存', 'Save')}
           </button>
         </div>
       </div>
