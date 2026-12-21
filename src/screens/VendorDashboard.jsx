@@ -12,6 +12,7 @@
 // vendor name and used a hardcoded INITIAL_JOB_REQUESTS array as
 // the listing. Both now come from Firestore.
 
+import { useUiLang } from '../lib/uiLang';
 import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   ClipboardList,
@@ -75,6 +76,14 @@ import { TaskActivityTimeline } from '../components/TaskActivityTimeline';
 // (allow-update with hasOnly(['status','statusUpdatedAt','statusNote'])).
 // Owner-side shows a chip in their checklist. Vendors change status
 // from this dashboard.
+const STATUS_EN = {
+  pending: ['Pending (not seen yet)', 'Pending'],
+  accepted: ['Accepted', 'Accepted'],
+  in_progress: ['In progress', 'In progress'],
+  blocked: ['Needs the couple\'s help', 'Blocked'],
+  done: ['Done', 'Done'],
+};
+
 const TASK_STATUSES = [
   {
     id: 'pending',
@@ -125,9 +134,9 @@ const STATUS_BY_ID = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s]));
 //
 // Visual rules:
 //   * non-assigned rows: muted (gray-50), no action buttons
-//   * assigned rows: teal outline + '你的工作' badge + 報告延誤 button
+//   * assigned rows: teal outline + tx('你的工作', 'Your item') badge + 報告延誤 button
 //   * approved delay marker: amber pill when approvedDelayMinutes > 0
-//   * empty state: subtle '今日全日流程未有完整截圖' caption — never
+//   * empty state: subtle tx('今日全日流程未有完整截圖', 'No full snapshot of today\'s rundown yet') caption — never
 //     hide the section (the toggle "只看我的工作" needs an anchor)
 //
 // Why this is its own component rather than inlined in the event
@@ -138,6 +147,7 @@ const STATUS_BY_ID = Object.fromEntries(TASK_STATUSES.map((s) => [s.id, s]));
 //      heading + badge + toggle without spinning up the whole
 //      VendorDashboard state machine.
 export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }) {
+  const { t: tx } = useUiLang();
   const [onlyMine, setOnlyMine] = useState(false);
   const visibleRows = onlyMine
     ? rows.filter((row) => row.isAssignedToViewer === true)
@@ -150,10 +160,10 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
       <div className="flex items-center justify-between mb-2">
         <div>
           <h4 className="text-xs font-bold text-slate-700">
-            📅 全日流程 (只讀)
+            {tx('📅 全日流程 (只讀)', '📅 Full-day rundown (read only)')}
           </h4>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            其他商戶嘅工作只供你理解流程，不能修改
+            {tx('其他商戶嘅工作只供你理解流程，不能修改', 'Other vendors\' items are shown for context and cannot be edited')}
           </p>
         </div>
         <label className="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
@@ -164,12 +174,12 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
             onChange={(e) => setOnlyMine(e.target.checked)}
             data-testid="vendor-rundown-only-mine"
           />
-          <span>只看我的工作</span>
+          <span>{tx('只看我的工作', 'Only my items')}</span>
         </label>
       </div>
       {rows.length === 0 ? (
         <p className="text-[11px] text-slate-400 italic">
-          今日全日流程未有完整截圖
+          {tx('今日全日流程未有完整截圖', 'No full snapshot of today\'s rundown yet')}
         </p>
       ) : (
         <ul className="space-y-1.5">
@@ -207,14 +217,14 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
                           : 'text-xs text-slate-700'
                       }
                     >
-                      {row.title || '（未命名項目）'}
+                      {row.title || tx('（未命名項目）', '(Untitled)')}
                     </span>
                     {isMine && (
                       <span
                         className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#14B8A6] text-white"
                         data-testid="vendor-rundown-mine-badge"
                       >
-                        你的工作
+                        {tx('你的工作', 'Your item')}
                       </span>
                     )}
                     {approved && (
@@ -222,12 +232,12 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
                         className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FCD34D] text-[#1F2937]"
                         data-testid="vendor-rundown-approved-delay"
                       >
-                        已延遲 {row.approvedDelayMinutes} 分鐘
+                        {tx(`已延遲 ${row.approvedDelayMinutes} 分鐘`, `Delayed ${row.approvedDelayMinutes} min`)}
                       </span>
                     )}
                   </div>
                   <p className="text-[10px] text-slate-500 mt-0.5 truncate">
-                    📍 {row.location || '地點待定'}
+                    📍 {row.location || tx('地點待定', 'Location TBC')}
                   </p>
                 </div>
                 {isMine && typeof onReportDelay === 'function' && (
@@ -244,7 +254,7 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
                       })
                     }
                   >
-                    報告延誤
+                    {tx('報告延誤', 'Report a delay')}
                   </button>
                 )}
               </li>
@@ -257,6 +267,7 @@ export function VendorRundownSnapshotSection({ rows = [], onReportDelay = null }
 }
 
 function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocusedRef, focusedCommentId = null, onFocusedCommentHandled = null }) {
+  const { t: tx } = useUiLang();
   const [expanded, setExpanded] = useState(forceExpanded);
   const rowRef = useRef(null);
   // 2026-08-17 — Manus A8: vendor-side deep-link focus. When the
@@ -313,7 +324,7 @@ function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocuse
     // expanded is local UI state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forceExpanded]);
-  const title = item.title || item.name || item.label || item.description || '未命名項目';
+  const title = item.title || item.name || item.label || item.description || tx('未命名項目', 'Untitled');
   const detail = item.description || item.note || item.location || item.venue || '';
   const path = item.commentPath;
   // 2026-08-09 — Surface which wedding this is for at the top of
@@ -350,7 +361,7 @@ function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocuse
       {eventName && (
         <div
           className="px-3 py-2 bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-emerald-200 flex items-center gap-2"
-          title="呢個工作係邊場婚禮"
+          title={tx('呢個工作係邊場婚禮', 'Which wedding this item belongs to')}
         >
           <span className="text-base">💒</span>
           <span className="text-xs font-black text-emerald-900 truncate flex-1">
@@ -388,8 +399,8 @@ function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocuse
               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
               : 'bg-white text-slate-400 border-slate-200 hover:border-emerald-300'
           }`}
-          aria-label="留言溝通"
-          title="留言溝通"
+          aria-label={tx('留言溝通', 'Comments')}
+          title={tx('留言溝通', 'Comments')}
         >
           <MessageSquare className="w-4 h-4" />
         </button>
@@ -404,8 +415,8 @@ function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocuse
               email: currentUser?.email,
             }}
             currentRole="vendor"
-            label="留言溝通"
-            emptyHint="未有留言，可以留低第一句。"
+            label={tx('留言溝通', 'Comments')}
+            emptyHint={tx('未有留言，可以留低第一句。', 'No comments yet. Leave the first one.')}
             parentAssignedVendorUid={item.assignedVendorUid || null}
             parentAssignedHelperUid={item.assignedHelperUid || null}
             // 2026-08-20 — Manus: comment-level deep-link (see
@@ -425,7 +436,7 @@ function VendorAssignedItem({ item, currentUser, forceExpanded = false, onFocuse
       )}
       {expanded && !path && (
         <p className="px-3 pb-3 text-xs text-rose-600">
-          留言路徑未準備好，請重新整理再試。
+          {tx('留言路徑未準備好，請重新整理再試。', 'Comments are not ready. Refresh and try again.')}
         </p>
       )}
     </li>
@@ -508,7 +519,8 @@ export function VendorDashboard({
   // wiring is silent (the button just won't open a modal).
   onReportDelay = null,
 }) {
-  const vendorName = vendor?.name || '（未設定商戶名稱）';
+  const { t: tx } = useUiLang();
+  const vendorName = vendor?.name || tx('（未設定商戶名稱）', '(No business name set)');
   // 2026-07-15 — hierarchical category: getVendorCategoryLabel resolves
   // (category, subcategory) to "婚宴場地 · 酒店宴會廳" etc. Falls back
   // to the flat TASK_CATEGORIES label for legacy docs that have no
@@ -590,10 +602,10 @@ export function VendorDashboard({
           <AlertCircle className="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1">
             <h3 className="font-bold text-indigo-900 mb-1">
-              管理員預覽模式
+              {tx('管理員預覽模式', 'Admin preview mode')}
             </h3>
             <p className="text-sm text-indigo-800">
-              你正以管理員身份預覽商戶控制台。你本身並非商戶，所以呢度唔會顯示真實商戶資料。要睇真實商戶 UI，請用商戶帳號登入。
+              {tx('你正以管理員身份預覽商戶控制台。你本身並非商戶，所以呢度唔會顯示真實商戶資料。要睇真實商戶 UI，請用商戶帳號登入。', 'You are previewing the vendor dashboard as an admin. You are not a vendor, so no real vendor data is shown. Sign in with a vendor account to see the real vendor UI.')}
             </p>
           </div>
         </div>
@@ -632,8 +644,8 @@ export function VendorDashboard({
             type="button"
             onClick={dismissActivationBanner}
             className="absolute top-3 right-3 text-emerald-700 hover:bg-emerald-100 rounded-lg p-1.5"
-            aria-label="關閉"
-            title="下次再顯示"
+            aria-label={tx('關閉', 'Close')}
+            title={tx('下次再顯示', 'Show next time')}
           >
             <X className="w-4 h-4" />
           </button>
@@ -643,12 +655,12 @@ export function VendorDashboard({
             </div>
             <div className="flex-1 min-w-0">
               <h3 className="font-bold text-emerald-900 text-lg mb-1">
-                歡迎！你的商戶帳戶已啟動 ✨
+                {tx('歡迎！你的商戶帳戶已啟動 ✨', 'Welcome! Your vendor account is active ✨')}
               </h3>
               <p className="text-emerald-800 text-sm mb-4 leading-relaxed">
                 {activationBanner.ageDays === 0
-                  ? '你今日剛完成啟動，建議花幾分鐘確認下以下資料，新人搜尋時就會見到你。'
-                  : `你 ${activationBanner.ageDays} 日前完成啟動，建議盡快確認下以下資料，新人搜尋時會見到你。`}
+                  ? tx('你今日剛完成啟動，建議花幾分鐘確認下以下資料，新人搜尋時就會見到你。', 'You activated today. Take a few minutes to check the details below so couples can find you.')
+                  : tx(`你 ${activationBanner.ageDays} 日前完成啟動，建議盡快確認下以下資料，新人搜尋時會見到你。`, `You activated ${activationBanner.ageDays} days ago. Please check the details below soon so couples can find you.`)}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
@@ -657,7 +669,7 @@ export function VendorDashboard({
                   className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2"
                 >
                   <Settings className="w-4 h-4" />
-                  編輯商戶資料
+                  {tx('編輯商戶資料', 'Edit business details')}
                 </button>
                 <button
                   type="button"
@@ -669,7 +681,7 @@ export function VendorDashboard({
                   className="bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2"
                 >
                   <Inbox className="w-4 h-4" />
-                  睇睇新人嘅查詢
+                  {tx('睇睇新人嘅查詢', 'See enquiries from couples')}
                 </button>
                 {activationBanner.originalSlug && (
                   <a
@@ -677,10 +689,10 @@ export function VendorDashboard({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-bold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2"
-                    title="前往原本嘅 heychoices listing"
+                    title={tx('前往原本嘅 heychoices listing', 'Open the original heychoices listing')}
                   >
                     <Briefcase className="w-4 h-4" />
-                    原本嘅專頁
+                    {tx('原本嘅專頁', 'Original page')}
                   </a>
                 )}
               </div>
@@ -712,7 +724,7 @@ export function VendorDashboard({
         <button
           type="button"
           onClick={() => setShowAnalytics((s) => !s)}
-          aria-label="作品集瀏覽分析"
+          aria-label={tx('作品集瀏覽分析', 'Portfolio analytics')}
           className="w-full bg-white border border-slate-200 hover:border-emerald-300 rounded-2xl px-5 py-3 flex items-center justify-between text-left shadow-sm transition-colors"
         >
           <span className="flex items-center gap-2">
@@ -720,9 +732,9 @@ export function VendorDashboard({
               <History className="w-4 h-4 text-emerald-600" />
             </span>
             <span>
-              <span className="font-black text-slate-800">作品集瀏覽分析</span>
+              <span className="font-black text-slate-800">{tx('作品集瀏覽分析', 'Portfolio analytics')}</span>
               <span className="text-xs text-slate-500 ml-2" aria-hidden="true">
-                邊張相最多人睇 · 訪客來源
+                {tx('邊張相最多人睇 · 訪客來源', 'Most viewed photos · visitor sources')}
               </span>
             </span>
           </span>
@@ -755,9 +767,9 @@ export function VendorDashboard({
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-6 flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1">
-            <h3 className="font-bold text-amber-900 mb-1">尚未設定商戶名稱</h3>
+            <h3 className="font-bold text-amber-900 mb-1">{tx('尚未設定商戶名稱', 'No business name yet')}</h3>
             <p className="text-sm text-amber-800 mb-3">
-              你嘅商戶專頁缺少商戶名稱，新人搜唔到你。請到「管理專頁」補回資料。
+              {tx('你嘅商戶專頁缺少商戶名稱，新人搜唔到你。請到「管理專頁」補回資料。', 'Your page has no business name, so couples cannot find you. Add it in “Manage page”.')}
             </p>
             {onManageProfile && (
               <button
@@ -765,7 +777,7 @@ export function VendorDashboard({
                 onClick={onManageProfile}
                 className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl text-sm transition-colors"
               >
-                去設定 →
+                {tx('去設定 →', 'Set it up →')}
               </button>
             )}
           </div>
@@ -783,13 +795,13 @@ export function VendorDashboard({
         <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 border border-emerald-200 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <ClipboardList className="w-6 h-6 text-emerald-600" />
-            <h2 className="text-xl font-black text-emerald-900">📋 主理新人指派嘅工作</h2>
+            <h2 className="text-xl font-black text-emerald-900">{tx('📋 主理新人指派嘅工作', '📋 Work assigned by couples')}</h2>
             <span className="ml-auto bg-emerald-500 text-white text-xs font-black px-2.5 py-0.5 rounded-full">
-              {assignedTasks.length + assignedRundown.length + assignedResources.length} 個
+              {assignedTasks.length + assignedRundown.length + assignedResources.length} {tx('個', 'items')}
             </span>
           </div>
           <p className="text-sm text-emerald-800 mb-4">
-            任務、大日流程同物資都會喺度顯示。你可以更新任務狀態，亦可以直接留言同新人溝通。
+            {tx('任務、大日流程同物資都會喺度顯示。你可以更新任務狀態，亦可以直接留言同新人溝通。', 'Tasks, rundown items and supplies show here. You can update task status and message the couple directly.')}
           </p>
           {/*
             2026-08-09 — Group by event, NOT by type. A vendor routinely
@@ -848,7 +860,7 @@ export function VendorDashboard({
                   <div className="flex items-center gap-2 mb-3 pb-2 border-b border-emerald-100">
                     <span className="text-base">💒</span>
                     <span className="font-black text-emerald-900 truncate flex-1">
-                      {ev.eventName || `婚禮 ${ev.eventId.slice(0, 6)}…`}
+                      {ev.eventName || tx(`婚禮 ${ev.eventId.slice(0, 6)}…`, `Wedding ${ev.eventId.slice(0, 6)}…`)}
                     </span>
                     {ev.eventDate && (
                       <span className="text-[11px] font-bold text-emerald-700 bg-white border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
@@ -856,7 +868,7 @@ export function VendorDashboard({
                       </span>
                     )}
                     <span className="text-[10px] text-emerald-700 font-bold">
-                      {rd.length + rs.length + tk.length} 個
+                      {rd.length + rs.length + tk.length} {tx('個', 'items')}
                     </span>
                   </div>
                   {(() => {
@@ -893,7 +905,7 @@ export function VendorDashboard({
                   {rd.length > 0 && (
                     <div className="mb-3">
                       <h4 className="text-xs font-bold text-emerald-800 mb-1.5">
-                        🕒 大日流程 ({rd.length})
+                        🕒 {tx('大日流程', 'Rundown')} ({rd.length})
                       </h4>
                       <ul className="space-y-2">
                         {rd.map((item) => (
@@ -938,7 +950,7 @@ export function VendorDashboard({
                   {rs.length > 0 && (
                     <div className="mb-3">
                       <h4 className="text-xs font-bold text-emerald-800 mb-1.5">
-                        📦 物資 ({rs.length})
+                        📦 {tx('物資', 'Supplies')} ({rs.length})
                       </h4>
                       <ul className="space-y-2">
                         {rs.map((item) => (
@@ -977,7 +989,7 @@ export function VendorDashboard({
                   {tk.length > 0 && (
                     <div>
                       <h4 className="text-xs font-bold text-emerald-800 mb-1.5">
-                        ✅ 待辦任務 ({tk.length})
+                        ✅ {tx('待辦任務', 'Tasks')} ({tk.length})
                       </h4>
                       <ul className="space-y-2">
                         {tk.map((t) => (
@@ -1002,8 +1014,8 @@ export function VendorDashboard({
           <div className="flex items-start gap-3">
             <ClipboardList className="w-5 h-5 text-emerald-600 mt-0.5" />
             <div>
-              <h2 className="font-black text-emerald-900">暫時未有指派工作</h2>
-              <p className="text-sm text-emerald-800 mt-1">新人可以喺大日流程、物資或待辦清單入面揀選你。完成指派後，工作會自動出現喺呢度。</p>
+              <h2 className="font-black text-emerald-900">{tx('暫時未有指派工作', 'No assigned work yet')}</h2>
+              <p className="text-sm text-emerald-800 mt-1">{tx('新人可以喺大日流程、物資或待辦清單入面揀選你。完成指派後，工作會自動出現喺呢度。', 'Couples can pick you in their rundown, supplies or to-do list. Assigned work appears here automatically.')}</p>
             </div>
           </div>
         </div>
@@ -1014,16 +1026,16 @@ export function VendorDashboard({
       {loading && (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
           <Loader2 className="w-8 h-8 animate-spin text-emerald-500 mx-auto mb-3" />
-          <p className="text-slate-500">載入中...</p>
+          <p className="text-slate-500">{tx('載入中...', 'Loading...')}</p>
         </div>
       )}
 
       {!loading && (!jobRequests || jobRequests.length === 0) && (
         <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
           <Inbox className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-lg font-bold text-slate-700 mb-1">暫時未有求救刊登</h3>
+          <h3 className="text-lg font-bold text-slate-700 mb-1">{tx('暫時未有求救刊登', 'No help requests yet')}</h3>
           <p className="text-sm text-slate-500">
-            全港新人嘅急切要求會顯示喺度。稍後返嚟睇睇啦！
+            {tx('全港新人嘅急切要求會顯示喺度。稍後返嚟睇睇啦！', 'Urgent requests from couples across Hong Kong show here. Check back later!')}
           </p>
         </div>
       )}
@@ -1040,24 +1052,24 @@ export function VendorDashboard({
                   {job.serviceNeeded}
                 </h3>
                 <p className="text-sm text-slate-500 font-medium">
-                  客戶: {job.coupleName} • 發佈於 {formatPostedAt(job.postedAt)}
+                  {tx('客戶', 'Client')}: {job.coupleName} • {tx('發佈於', 'Posted')} {formatPostedAt(job.postedAt, tx)}
                 </p>
               </div>
               <div className="space-y-3 mb-6 flex-grow bg-slate-50 p-4 rounded-xl border border-slate-100">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4" /> 婚期
+                    <Calendar className="w-4 h-4" /> {tx('婚期', 'Wedding date')}
                   </span>
                   <strong className="text-slate-800">{job.weddingDate}</strong>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-slate-500 flex items-center gap-1.5">
-                    <DollarSign className="w-4 h-4" /> 預算
+                    <DollarSign className="w-4 h-4" /> {tx('預算', 'Budget')}
                   </span>
                   <strong className="text-rose-600">{formatBudgetString(job.budget)}</strong>
                 </div>
                 <div className="text-sm text-slate-700 mt-3 pt-3 border-t border-slate-200 leading-relaxed">
-                  <span className="text-slate-400 block mb-1 text-xs">詳細要求：</span>
+                  <span className="text-slate-400 block mb-1 text-xs">{tx('詳細要求：', 'Details:')}</span>
                   "{job.details}"
                 </div>
               </div>
@@ -1065,7 +1077,7 @@ export function VendorDashboard({
                 onClick={() => onSubmitProposal(job.id)}
                 className="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-colors flex justify-center items-center gap-2 shadow-sm"
               >
-                <MessageSquare className="w-5 h-5" /> 立即發送報價單
+                <MessageSquare className="w-5 h-5" /> {tx('立即發送報價單', 'Send a quote now')}
               </button>
             </div>
           ))}
@@ -1078,7 +1090,7 @@ export function VendorDashboard({
 // postedAt may be a Firestore Timestamp, a millisecond number, an ISO
 // string, or already a humanised string (e.g. '2小時前'). Handle all
 // four shapes so we don't crash on older / in-flight data.
-function formatPostedAt(postedAt) {
+function formatPostedAt(postedAt, tx = (zh) => zh) {
   if (!postedAt) return '—';
   if (typeof postedAt === 'string') return postedAt;
   let date;
@@ -1094,12 +1106,12 @@ function formatPostedAt(postedAt) {
   if (Number.isNaN(date.getTime())) return '—';
   const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return '剛剛';
-  if (minutes < 60) return `${minutes}分鐘前`;
+  if (minutes < 1) return tx('剛剛', 'just now');
+  if (minutes < 60) return tx(`${minutes}分鐘前`, `${minutes} min ago`);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}小時前`;
+  if (hours < 24) return tx(`${hours}小時前`, `${hours} h ago`);
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}日前`;
+  if (days < 7) return tx(`${days}日前`, `${days} days ago`);
   return date.toLocaleDateString('zh-HK');
 }
 
@@ -1124,6 +1136,7 @@ function formatPostedAt(postedAt) {
  *     completion. The couple can still uncheck to override.
  */
 function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
+  const { t: tx } = useUiLang();
   const statusId = task.status || 'pending';
   const status = STATUS_BY_ID[statusId] || STATUS_BY_ID.pending;
   const StatusIcon = status.Icon;
@@ -1182,7 +1195,7 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
               statusId === 'done' || task.isCompleted ? 'line-through' : ''
             }`}
           >
-            {task.title || task.category || '未命名任務'}
+            {task.title || task.category || tx('未命名任務', 'Untitled task')}
           </div>
           <div className="flex flex-wrap gap-3 text-xs text-slate-500 mt-1">
             {task.category && (
@@ -1202,16 +1215,16 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
                 <CalendarDays className="w-3 h-3 text-slate-400" />
                 {formatAbsoluteDue(task.dueDate, task.dueTime)}
                 {!task.dueTime && (
-                  <span className="text-[10px] text-slate-400 ml-1">整天</span>
+                  <span className="text-[10px] text-slate-400 ml-1">{tx('整天', 'All day')}</span>
                 )}
               </span>
             )}
             {task.estimatedCost ? (
-              <span>💰 預算 ${Number(task.estimatedCost).toLocaleString()}</span>
+              <span>💰 {tx('預算', 'Budget')} ${Number(task.estimatedCost).toLocaleString()}</span>
             ) : null}
             {task.ownerUid && (
               <span className="text-xs text-slate-400">
-                · {task.ownerName || '主理新人'}
+                · {task.ownerName || tx('主理新人', 'Couple')}
               </span>
             )}
           </div>
@@ -1230,8 +1243,8 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 : 'bg-white text-slate-400 border-slate-200 hover:border-emerald-300 hover:text-emerald-600'
             }`}
-            title="留言溝通"
-            aria-label="留言溝通"
+            title={tx('留言溝通', 'Comments')}
+            aria-label={tx('留言溝通', 'Comments')}
           >
             <MessageCircle className="w-4 h-4" />
           </button>
@@ -1243,14 +1256,14 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
             className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${palette.chip} ${
               saving ? 'opacity-50' : ''
             }`}
-            title="更新工作狀態"
+            title={tx('更新工作狀態', 'Update status')}
           >
             {saving ? (
               <Loader2 className="w-3 h-3 animate-spin" />
             ) : (
               <ChevronDown className="w-3 h-3" />
             )}
-            {status.shortLabel}
+            {tx(status.shortLabel, STATUS_EN[status.id]?.[1])}
           </button>
           {picking && (
             <div className="absolute right-0 mt-1 z-20 bg-white rounded-lg shadow-xl border border-slate-200 py-1 min-w-[160px]">
@@ -1267,7 +1280,7 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
                     } ${saving ? 'opacity-50' : ''}`}
                   >
                     <SIcon className="w-3.5 h-3.5 text-slate-500" />
-                    {s.label}
+                    {tx(s.label, STATUS_EN[s.id]?.[0])}
                     {isCurrent && (
                       <CheckCircle2 className="w-3 h-3 ml-auto text-emerald-500" />
                     )}
@@ -1285,7 +1298,7 @@ function VendorTaskCard({ task, onUpdateStatus, currentUser }) {
         <div className="px-3 pb-3">
           <input
             type="text"
-            placeholder="一句講低卡喺邊度（例：等緊場地回覆）..."
+            placeholder={tx('一句講低卡喺邊度（例：等緊場地回覆）...', 'In one line, what is blocking you (e.g. waiting for the venue)...')}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={() => note !== (task.statusNote || '') && onUpdateStatus && onUpdateStatus(task, 'blocked', note)}

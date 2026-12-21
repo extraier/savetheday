@@ -16,6 +16,7 @@
 //   * Easier to test in isolation — the test suite only needs
 //     to render this component, not the whole App.
 
+import { useUiLang } from '../lib/uiLang';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
@@ -24,6 +25,7 @@ export function VendorDelayReportModal({
   onCancel,
   onSubmit,
 }) {
+  const { t: tx } = useUiLang();
   const [delayMinutes, setDelayMinutes] = useState(
     typeof initial === 'number' ? String(initial) : '0',
   );
@@ -78,23 +80,23 @@ export function VendorDelayReportModal({
             id="vendor-delay-report-title"
             className="text-lg font-black text-slate-800"
           >
-            提交延誤報告
+            {tx('提交延誤報告', 'Submit delay report')}
           </h3>
           <button
             type="button"
             onClick={onCancel}
             className="text-slate-400 hover:text-slate-600"
-            aria-label="關閉"
+            aria-label={tx('關閉', 'Close')}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
         <p className="text-sm text-slate-600 mb-4">
-          通知新人你嘅工作將會延遲幾多分鐘，佢哋會收到確認請求。
+          {tx('通知新人你嘅工作將會延遲幾多分鐘，佢哋會收到確認請求。', 'Tell the couple how many minutes your item will be late. They will get a request to confirm.')}
         </p>
         <label className="block mb-3">
           <span className="text-xs font-bold text-slate-700">
-            延遲分鐘數
+            {tx('延遲分鐘數', 'Delay (minutes)')}
           </span>
           <input
             type="number"
@@ -109,14 +111,14 @@ export function VendorDelayReportModal({
         </label>
         <label className="block mb-4">
           <span className="text-xs font-bold text-slate-700">
-            備註 (可選)
+            {tx('備註 (可選)', 'Notes (optional)')}
           </span>
           <textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
             data-testid="vendor-delay-report-note"
-            placeholder="例：交通擠塞 / 場地設備延遲"
+            placeholder={tx('例：交通擠塞 / 場地設備延遲', 'e.g. traffic / venue equipment delay')}
             className="mt-1 w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#14B8A6]"
             disabled={busy}
           />
@@ -128,7 +130,7 @@ export function VendorDelayReportModal({
             disabled={busy}
             className="px-4 py-2 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
           >
-            取消
+            {tx('取消', 'Cancel')}
           </button>
           <button
             type="submit"
@@ -136,7 +138,7 @@ export function VendorDelayReportModal({
             data-testid="vendor-delay-report-submit"
             className="px-4 py-2 rounded-lg text-sm font-bold bg-[#0F766E] text-white hover:bg-[#14B8A6] disabled:opacity-50"
           >
-            {busy ? '提交中…' : '提交延誤報告'}
+            {busy ? tx('提交中…', 'Submitting…') : tx('提交延誤報告', 'Submit delay report')}
           </button>
         </div>
       </form>

@@ -13,6 +13,7 @@
 // Routing: shown when currentView === 'vendor-profile'. Reachable
 // from VendorDashboard via the "管理專頁" CTA in the top-right corner.
 
+import { useUiLang } from '../lib/uiLang';
 import { useEffect, useState } from 'react';
 import {
   Briefcase,
@@ -40,6 +41,7 @@ import { PortfolioEditor } from '../components/PortfolioEditor';
 const MAX_TAGS = 10;
 
 export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
+  const { t: tx } = useUiLang();
   // Local form state. Initialised from the live vendor doc, then
   // mutated freely without re-fetching.
   const [name, setName] = useState(vendor?.name || '');
@@ -95,7 +97,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
       return;
     }
     if (tags.length >= MAX_TAGS) {
-      setError(`最多 ${MAX_TAGS} 個標籤`);
+      setError(tx(`最多 ${MAX_TAGS} 個標籤`, `Up to ${MAX_TAGS} tags`));
       return;
     }
     setTags([...tags, t]);
@@ -114,40 +116,40 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
     // catch obvious errors here for fast feedback.
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setError('商戶名稱至少要有 2 個字');
+      setError(tx('商戶名稱至少要有 2 個字', 'Business name needs at least 2 characters'));
       return;
     }
     if (trimmedName.length > 60) {
-      setError('商戶名稱最多 60 個字');
+      setError(tx('商戶名稱最多 60 個字', 'Business name can be at most 60 characters'));
       return;
     }
     if (!category) {
-      setError('請選擇分類');
+      setError(tx('請選擇分類', 'Choose a category'));
       return;
     }
     if (category && !subcategory) {
-      setError('請選擇子分類');
+      setError(tx('請選擇子分類', 'Choose a subcategory'));
       return;
     }
     const min = parseFormattedNumber(priceMin);
     if (min === null || Number.isNaN(min) || min < 0) {
-      setError('請輸入有效嘅起步價');
+      setError(tx('請輸入有效嘅起步價', 'Enter a valid starting price'));
       return;
     }
     let max = null;
     if (!isOpenEnded) {
       max = parseFormattedNumber(priceMax);
       if (max === null || Number.isNaN(max)) {
-        setError('請輸入有效嘅最高價，或剔選「無上限」');
+        setError(tx('請輸入有效嘅最高價，或剔選「無上限」', 'Enter a valid maximum price, or tick “No upper limit”'));
         return;
       }
       if (max < min) {
-        setError('最高價不能低於起步價');
+        setError(tx('最高價不能低於起步價', 'Maximum price cannot be below the starting price'));
         return;
       }
     }
     if (portfolio.length > portfolioMax) {
-      setError(`作品集最多 ${portfolioMax} 張圖片`);
+      setError(tx(`作品集最多 ${portfolioMax} 張圖片`, `Up to ${portfolioMax} portfolio photos`));
       return;
     }
 
@@ -179,7 +181,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
     } catch (e) {
       // eslint-disable-next-line no-console
       console.error('[VendorProfileEdit] save failed:', e);
-      setError(`${e?.code ? `[${e.code}] ` : ''}${e?.message || '儲存失敗'}`);
+      setError(`${e?.code ? `[${e.code}] ` : ''}${e?.message || tx('儲存失敗', 'Save failed')}`);
     } finally {
       setSaving(false);
     }
@@ -197,15 +199,15 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                 className="text-emerald-100 hover:text-white inline-flex items-center gap-1 text-sm"
               >
                 <ArrowLeft className="w-4 h-4" />
-                返回接單大堂
+                {tx('返回接單大堂', 'Back to dashboard')}
               </button>
             )}
           </div>
           <h2 className="text-2xl font-bold flex items-center gap-3">
-            <Briefcase className="w-7 h-7 text-emerald-400" /> 商戶專頁管理
+            <Briefcase className="w-7 h-7 text-emerald-400" /> {tx('商戶專頁管理', 'Manage your page')}
           </h2>
           <p className="text-emerald-100 mt-2 text-sm">
-            完善你的專頁資料及上載最新作品。價格範圍會直接影響 AI 智能配對嘅結果。
+            {tx('完善你的專頁資料及上載最新作品。價格範圍會直接影響 AI 智能配對嘅結果。', 'Complete your page and upload your latest work. Your price range directly affects AI matching.')}
           </p>
         </div>
 
@@ -213,12 +215,12 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
           {/* ----- Basic info ----- */}
           <section>
             <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-              <Info className="w-5 h-5 text-emerald-600" /> 基本資料
+              <Info className="w-5 h-5 text-emerald-600" /> {tx('基本資料', 'Basic details')}
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">
-                  商戶名稱 <span className="text-rose-600">*</span>
+                  {tx('商戶名稱', 'Business name')} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -226,7 +228,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="例：Visionary Capture 婚紗攝影"
+                  placeholder={tx('例：Visionary Capture 婚紗攝影', 'e.g. Visionary Capture Wedding Photography')}
                 />
                 <div className="text-xs text-slate-400 mt-1 text-right">
                   {name.length}/60
@@ -235,7 +237,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
 
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">
-                  服務分類 <span className="text-rose-600">*</span>
+                  {tx('服務分類', 'Category')} <span className="text-rose-600">*</span>
                 </label>
                 {/* Two-column hierarchical picker — same UX as Step2Business in the
                     wizard, so the post-onboarding edit flow stays consistent. */}
@@ -271,11 +273,11 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                   <div className="bg-white max-h-64 overflow-y-auto">
                     {!VENDOR_CATEGORIES[category] ? (
                       <div className="px-3 py-6 text-xs text-slate-400 text-center">
-                        ← 先揀左邊嘅類別
+                        {tx('← 先揀左邊嘅類別', '← Pick a category on the left first')}
                       </div>
                     ) : Object.entries(VENDOR_CATEGORIES[category].subs).length === 0 ? (
                       <div className="px-3 py-6 text-xs text-slate-400 text-center">
-                        呢個類別未有細項
+                        {tx('呢個類別未有細項', 'This category has no subcategories yet')}
                       </div>
                     ) : (
                       Object.entries(VENDOR_CATEGORIES[category].subs).map(([subKey, subLabel]) => {
@@ -300,27 +302,27 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                 </div>
                 {category && subcategory && (
                   <div className="mt-2 text-xs text-slate-600 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                    ✓ 已選擇：<strong>{getVendorCategoryLabel(category, subcategory)}</strong>
+                    ✓ {tx('已選擇：', 'Selected: ')}<strong>{getVendorCategoryLabel(category, subcategory)}</strong>
                   </div>
                 )}
               </div>
 
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">
-                  服務地區
+                  {tx('服務地區', 'Service area')}
                 </label>
                 <input
                   type="text"
                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none"
                   value={serviceArea}
                   onChange={(e) => setServiceArea(e.target.value)}
-                  placeholder="例：香港 / 九龍 / 新界"
+                  placeholder={tx('例：香港 / 九龍 / 新界', 'e.g. Hong Kong Island / Kowloon / New Territories')}
                 />
               </div>
 
               <div>
                 <label className="block text-sm font-bold text-slate-700 mb-1">
-                  經營年資
+                  {tx('經營年資', 'Years in business')}
                 </label>
                 <input
                   type="number"
@@ -330,12 +332,12 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                   value={yearsInBusiness}
                   onChange={(e) => setYearsInBusiness(e.target.value)}
                 />
-                <div className="text-xs text-slate-400 mt-1">年</div>
+                <div className="text-xs text-slate-400 mt-1">{tx('年', 'years')}</div>
               </div>
 
               <div className="md:col-span-2">
                 <label className="block text-sm font-bold text-slate-700 mb-1">
-                  商戶簡介
+                  {tx('商戶簡介', 'About your business')}
                 </label>
                 <textarea
                   rows={4}
@@ -343,7 +345,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none resize-none"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="介紹你嘅服務風格、過往作品、服務範圍..."
+                  placeholder={tx('介紹你嘅服務風格、過往作品、服務範圍...', 'Describe your style, past work and services...')}
                 />
                 <div className="text-xs text-slate-400 mt-1 text-right">
                   {description.length}/500
@@ -355,10 +357,10 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
           {/* ----- Tags ----- */}
           <section>
             <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
-              <Tag className="w-5 h-5 text-emerald-600" /> 標籤
+              <Tag className="w-5 h-5 text-emerald-600" /> {tx('標籤', 'Tags')}
             </h3>
             <p className="text-sm text-slate-500 mb-3">
-              加入風格、地點、特色等關鍵字，方便新人搜尋到你。
+              {tx('加入風格、地點、特色等關鍵字，方便新人搜尋到你。', 'Add keywords for style, places and features so couples can find you.')}
             </p>
             <div className="flex gap-2">
               <input
@@ -371,7 +373,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                     handleAddTag();
                   }
                 }}
-                placeholder="例：伯大尼、自然唯美"
+                placeholder={tx('例：伯大尼、自然唯美', 'e.g. Bethanie, natural')}
                 className="flex-1 p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none"
                 disabled={tags.length >= MAX_TAGS}
               />
@@ -381,7 +383,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                 disabled={tags.length >= MAX_TAGS || !tagInput.trim()}
                 className="px-4 py-3 rounded-xl bg-slate-800 text-white font-bold hover:bg-slate-700 disabled:opacity-50"
               >
-                加入
+                {tx('加入', 'Add')}
               </button>
             </div>
             {tags.length > 0 && (
@@ -404,17 +406,17 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
               </div>
             )}
             <div className="text-xs text-slate-400 mt-1">
-              {tags.length}/{MAX_TAGS} 個標籤
+              {tags.length}/{MAX_TAGS} {tx('個標籤', 'tags')}
             </div>
           </section>
 
           {/* ----- Portfolio ----- */}
           <section>
             <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-emerald-600" /> 作品集圖片
+              <ImageIcon className="w-5 h-5 text-emerald-600" /> {tx('作品集圖片', 'Portfolio photos')}
             </h3>
             <p className="text-sm text-slate-500 mb-3">
-              上傳作品相片。建議 6-12 張展示最佳風格。最多 24 張。
+              {tx('上傳作品相片。建議 6-12 張展示最佳風格。最多 24 張。', 'Upload photos of your work. 6–12 that show your best style is ideal. Up to 24.')}
             </p>
             <PortfolioEditor
               value={portfolio}
@@ -424,7 +426,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
             />
             {vendor?.planTier === 'free' && (
               <p className="mt-2 text-xs text-slate-500">
-                基本版會顯示頭 {FREE_PORTFOLIO_LIMIT} 項作品，其餘作品會保留。
+                {tx(`基本版會顯示頭 ${FREE_PORTFOLIO_LIMIT} 項作品，其餘作品會保留。`, `The free plan shows the first ${FREE_PORTFOLIO_LIMIT} items; the rest are kept.`)}
               </p>
             )}
           </section>
@@ -432,35 +434,35 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
           {/* ----- Pricing ----- */}
           <section>
             <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-emerald-600" /> 價格範圍
+              <DollarSign className="w-5 h-5 text-emerald-600" /> {tx('價格範圍', 'Price range')}
               <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                AI 配對必填
+                {tx('AI 配對必填', 'Required for AI matching')}
               </span>
             </h3>
             <p className="text-sm text-slate-500 mb-4">
-              設定你提供服務嘅價格範圍。新人嘅 AI 智能配對會優先推薦範圍內含佢哋預算嘅商戶。
+              {tx('設定你提供服務嘅價格範圍。新人嘅 AI 智能配對會優先推薦範圍內含佢哋預算嘅商戶。', 'Set your price range. AI matching recommends vendors whose range includes the couple’s budget first.')}
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">貨幣</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1">{tx('貨幣', 'Currency')}</label>
                 <select
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value)}
                   className="w-full p-3 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-emerald-300 outline-none"
                 >
-                  <option value="HKD">HKD (港幣)</option>
-                  <option value="USD">USD (美元)</option>
+                  <option value="HKD">{tx('HKD (港幣)', 'HKD')}</option>
+                  <option value="USD">{tx('USD (美元)', 'USD')}</option>
                 </select>
               </div>
 
               <div>
-                <label htmlFor="vendor-price-min" className="block text-sm font-bold text-slate-700 mb-1">起步價</label>
+                <label htmlFor="vendor-price-min" className="block text-sm font-bold text-slate-700 mb-1">{tx('起步價', 'Starting price')}</label>
                 <input
                   id="vendor-price-min"
                   type="text"
                   inputMode="numeric"
-                  placeholder="例如 8000"
+                  placeholder={tx('例如 8000', 'e.g. 8000')}
                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none"
                   value={priceMin}
                   onChange={(e) => {
@@ -473,7 +475,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <label htmlFor="vendor-price-max" className="text-sm font-bold text-slate-700">
-                    最高價
+                    {tx('最高價', 'Maximum price')}
                   </label>
                   <label className="inline-flex items-center gap-1 text-xs font-normal text-slate-500 cursor-pointer">
                     <input
@@ -482,14 +484,14 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                       onChange={(e) => setIsOpenEnded(e.target.checked)}
                       className="rounded"
                     />
-                    無上限
+                    {tx('無上限', 'No upper limit')}
                   </label>
                 </div>
                 <input
                   id="vendor-price-max"
                   type="text"
                   inputMode="numeric"
-                  placeholder={isOpenEnded ? '無上限' : '例如 18000'}
+                  placeholder={isOpenEnded ? tx('無上限', 'No upper limit') : tx('例如 18000', 'e.g. 18000')}
                   disabled={isOpenEnded}
                   className="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-300 outline-none disabled:bg-slate-100 disabled:text-slate-400"
                   value={priceMax}
@@ -504,7 +506,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
             <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-center gap-3">
               <DollarSign className="w-5 h-5 text-emerald-600 flex-shrink-0" />
               <div className="text-sm">
-                <span className="text-slate-500 mr-2">客人睇到：</span>
+                <span className="text-slate-500 mr-2">{tx('客人睇到：', 'Couples see: ')}</span>
                 <span className="font-bold text-emerald-800" data-testid="vendor-price-preview" aria-live="polite">
                   {pricePreview}
                 </span>
@@ -524,7 +526,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
           {savedAt && !error && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2 text-sm text-emerald-700">
               <CheckCircle2 className="w-4 h-4" />
-              已儲存成功
+              {tx('已儲存成功', 'Saved')}
             </div>
           )}
 
@@ -535,7 +537,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
             className="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl hover:bg-emerald-700 transition-colors shadow-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Save className="w-4 h-4" />
-            {saving ? '儲存中…' : '儲存專頁設定'}
+            {saving ? tx('儲存中…', 'Saving…') : tx('儲存專頁設定', 'Save page settings')}
           </button>
         </div>
       </div>
