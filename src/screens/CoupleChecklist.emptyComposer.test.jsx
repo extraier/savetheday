@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { setUiLang } from '../lib/uiLang';
 import { CoupleChecklist } from './CoupleChecklist';
 
 const newTaskForm = {
@@ -59,4 +60,15 @@ describe('CoupleChecklist empty composer', () => {
     fireEvent.click(screen.getByRole('button', { name: '新增任務' }));
     expect(screen.getByText('請選擇主類別...')).toBeTruthy();
   });
+
+  it('shows the empty state and composer in English when switched', () => {
+    act(() => setUiLang('en'));
+    renderEmpty();
+    expect(screen.getByText('My task list')).toBeTruthy();
+    expect(screen.getByText('No tasks yet. Add one now!')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    expect(screen.getByText('Choose a category...')).toBeTruthy();
+  });
 });
+
+afterEach(() => act(() => setUiLang('zh')));
