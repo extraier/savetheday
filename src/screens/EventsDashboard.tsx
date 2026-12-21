@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { Heart, Calendar, ArrowRight, Plus, Crown, MoreVertical, Pencil, Trash2, Users } from 'lucide-react';
 import { TrendingVendors } from '../components/TrendingVendors';
 import { RewardsBanner } from '../components/RewardsBanner';
@@ -83,6 +84,7 @@ export function EventsDashboard({
   onOpenProfile,
   eventsLoading = false,
 }: EventsDashboardProps) {
+  const { t: tx } = useUiLang();
   // 2026-07-30 — useUserProfile hook replaces the inline
   // unlocks + tier subscriptions added in Phases 2-4. The hook
   // handles real-time updates and cleanup. EventsDashboard only
@@ -120,15 +122,15 @@ export function EventsDashboard({
       ) : null}
       <div className="text-center mb-12">
         <Heart className="w-16 h-16 text-rose-500 mx-auto mb-4 fill-rose-100" />
-        <h1 className="text-4xl font-black text-slate-800 mb-2">Save The Day · 總大堂</h1>
-        <p className="text-slate-500">建立或選擇你想管理的婚禮專案</p>
+        <h1 className="text-4xl font-black text-slate-800 mb-2">Save The Day · {tx('總大堂', 'Lobby')}</h1>
+        <p className="text-slate-500">{tx('建立或選擇你想管理的婚禮專案', 'Create or pick the wedding you want to manage')}</p>
         {/* Premium-user lobby badge. This is the user-profile tier
             written by grantUnlock and cleared by revokeUnlock.
             Event-doc tier is not a premium signal. */}
         {userTier === 'premium' ? (
           <div className="mt-4 inline-flex items-center gap-1.5 bg-gradient-to-r from-amber-400 to-amber-500 text-white text-sm font-bold px-4 py-1.5 rounded-full shadow-md">
             <Crown className="w-4 h-4" />
-            👑 Premium User · 解鎖咗所有功能
+            👑 Premium User · {tx('解鎖咗所有功能', 'all features unlocked')}
           </div>
         ) : isAndroidApp() ? null : (
           // 2026-07-30 — "升級 Premium" CTA in the lobby. Always
@@ -142,7 +144,7 @@ export function EventsDashboard({
             className="mt-4 inline-flex items-center gap-2 bg-gradient-to-r from-rose-700 to-rose-800 text-white text-sm font-bold px-5 py-2.5 rounded-full shadow-lg hover:shadow-xl hover:scale-105 transition-all"
           >
             <Crown className="w-4 h-4" />
-            升級 Premium · HK$99
+            {tx('升級 Premium', 'Upgrade to Premium')} · HK$99
           </button>
         )}
       </div>
@@ -154,7 +156,7 @@ export function EventsDashboard({
           immediately before the marketing layer. */}
       <section className="mb-8">
         <h2 className="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
-          📂 你的婚禮專案
+          📂 {tx('你的婚禮專案', 'Your weddings')}
           {!eventsLoading && (
             <span className="text-xs font-bold text-slate-400">
               ({events.length})
@@ -163,12 +165,12 @@ export function EventsDashboard({
         </h2>
         {eventsLoading ? (
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 text-center">
-            <p className="text-sm text-slate-500">載入婚禮專案中…</p>
+            <p className="text-sm text-slate-500">{tx('載入婚禮專案中…', 'Loading your weddings…')}</p>
           </div>
         ) : events.length === 0 ? (
           <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center">
             <div className="text-2xl mb-1">💌</div>
-            <p className="text-sm text-slate-500">你仲未有婚禮專案，喺下面建立一個啦。</p>
+            <p className="text-sm text-slate-500">{tx('你仲未有婚禮專案，喺下面建立一個啦。', 'No weddings yet. Create one below.')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -237,15 +239,15 @@ export function EventsDashboard({
             </div>
             <h3 className="text-base font-bold text-slate-800 mb-2">
               {eventsLoading
-                ? '➕ 建立婚禮'
+                ? tx('➕ 建立婚禮', '➕ Create a wedding')
                 : events.length === 0
-                  ? '➕ 建立你的婚禮'
-                  : '➕ 再建立一個婚禮'}
+                  ? tx('➕ 建立你的婚禮', '➕ Create your wedding')
+                  : tx('➕ 再建立一個婚禮', '➕ Create another wedding')}
             </h3>
             <input
               type="text"
               required
-              placeholder="例如: 志明 & 春嬌"
+              placeholder={tx('例如: 志明 & 春嬌', 'e.g. Alex & Sam')}
               className="w-full p-2 text-center border border-rose-200 rounded-lg outline-none focus:ring-2 focus:ring-rose-400 mb-2 bg-white text-sm"
               value={newEventName}
               onChange={(e) => onNewEventNameChange(e.target.value)}
@@ -254,7 +256,7 @@ export function EventsDashboard({
               type="submit"
               className="bg-rose-500 text-white text-xs font-bold px-4 py-2 rounded-full hover:bg-rose-600"
             >
-              立即建立
+              {tx('立即建立', 'Create')}
             </button>
           </form>
         </div>
@@ -279,9 +281,9 @@ export function EventsDashboard({
         // new value here; we pick the message by transition.
         onQualifiedIncrease={(newQualified) => {
           if (newQualified === 1) {
-            onToast?.('🎉 朋友建立咗婚禮！你已經係 Premium 用戶，+500MB 同浮水印移除已經自動解鎖。');
+            onToast?.(tx('🎉 朋友建立咗婚禮！你已經係 Premium 用戶，+500MB 同浮水印移除已經自動解鎖。', '🎉 Your friend created a wedding! You are now Premium: +500MB and watermark removal are unlocked.'));
           } else {
-            onToast?.(`🎉 又一位朋友完成推薦（總共 ${newQualified} 位）！`);
+            onToast?.(tx(`🎉 又一位朋友完成推薦（總共 ${newQualified} 位）！`, `🎉 Another friend joined (${newQualified} in total)!`));
           }
         }}
       />
@@ -307,7 +309,7 @@ export function EventsDashboard({
         <EventRenameModal
           event={renameTarget}
           onClose={() => setRenameTarget(null)}
-          onSaved={(newName) => onToast?.(`✏️ 已改名為「${newName}」`)}
+          onSaved={(newName) => onToast?.(tx(`✏️ 已改名為「${newName}」`, `✏️ Renamed to "${newName}"`))}
         />
       )}
 
@@ -330,8 +332,8 @@ export function EventsDashboard({
             }
             onToast?.(
               wasCurrent
-                ? '🗑️ 婚禮專案已移到垃圾桶，已返回總大堂。'
-                : '🗑️ 婚禮專案已移到垃圾桶。',
+                ? tx('🗑️ 婚禮專案已移到垃圾桶，已返回總大堂。', '🗑️ Wedding moved to trash. Back in the lobby.')
+                : tx('🗑️ 婚禮專案已移到垃圾桶。', '🗑️ Wedding moved to trash.'),
             );
           }}
         />
@@ -367,6 +369,7 @@ interface EventCardProps {
 // button is always visible (≥md: opacity bumps to 100 on hover,
 // defaults to 30% so it doesn't crowd the card at rest).
 function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: EventCardProps) {
+  const { t: tx } = useUiLang();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -409,11 +412,11 @@ function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: Even
         {event.name}
       </h3>
       <p className="text-sm text-slate-500 flex items-center gap-1 mb-4">
-        <Calendar className="w-4 h-4" /> 預定日期: {event.date || '未設定'}
+        <Calendar className="w-4 h-4" /> {tx('預定日期', 'Date')}: {event.date || tx('未設定', 'Not set')}
       </p>
       <div className="flex justify-between items-center border-t border-slate-100 pt-4 mt-4">
         <span className="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded">
-          專案 ID: {event.id?.substring(0, 6)}
+          {tx('專案 ID', 'Project ID')}: {event.id?.substring(0, 6)}
         </span>
         <ArrowRight className="w-5 h-5 text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity translate-x-[-10px] group-hover:translate-x-0" />
       </div>
@@ -432,7 +435,7 @@ function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: Even
         >
           <button
             type="button"
-            aria-label="專案操作"
+            aria-label={tx('專案操作', 'Wedding actions')}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((v) => !v)}
@@ -456,7 +459,7 @@ function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: Even
                   className="w-full text-left px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                 >
                   <Pencil className="w-4 h-4" />
-                  改名
+                  {tx('改名', 'Rename')}
                 </button>
               )}
               {onOpenSettings && (
@@ -470,7 +473,7 @@ function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: Even
                   className="w-full text-left px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                 >
                   <Users className="w-4 h-4" />
-                  新人名稱
+                  {tx('新人名稱', 'Couple names')}
                 </button>
               )}
               {onDelete && (
@@ -484,7 +487,7 @@ function EventCard({ event, onSelect, onRename, onDelete, onOpenSettings }: Even
                   className="w-full text-left px-4 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
-                  刪除
+                  {tx('刪除', 'Delete')}
                 </button>
               )}
             </div>

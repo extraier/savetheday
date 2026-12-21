@@ -12,6 +12,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { PhotoDrop } from './PhotoDrop';
+import { setUiLang } from '../lib/uiLang';
 
 const basePhotos = [
   {
@@ -49,6 +50,18 @@ const baseProps = {
 };
 
 describe('PhotoDrop', () => {
+  it('renders the header in English when the language is English', () => {
+    act(() => setUiLang('en'));
+    try {
+      render(<PhotoDrop {...baseProps} />);
+      expect(screen.getByText(/Photo wall \(Photo Drop\)/)).toBeTruthy();
+      expect(screen.getByText(/Play live slideshow/)).toBeTruthy();
+      expect(screen.queryByText(/互動相片牆/)).toBeNull();
+    } finally {
+      act(() => setUiLang('zh'));
+    }
+  });
+
   it('renders header, slideshow CTA, and storage meter', () => {
     render(<PhotoDrop {...baseProps} />);
     expect(screen.getByText(/互動相片牆/)).toBeTruthy();
