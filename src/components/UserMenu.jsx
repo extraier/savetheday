@@ -61,7 +61,19 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
   const { logout } = useAuth();
   const { tier, loading } = useUserProfile(user);
   const [open, setOpen] = useState(false);
+  // On phones the avatar can wrap to the left edge of the header, where a
+  // right-aligned 16rem panel would spill off-screen. Measure on open and
+  // anchor the panel to whichever side has room.
+  const [alignLeft, setAlignLeft] = useState(false);
   const rootRef = useRef(null);
+
+  const toggleOpen = () => {
+    if (!open && rootRef.current && typeof window !== 'undefined') {
+      const rect = rootRef.current.getBoundingClientRect();
+      setAlignLeft(rect.right < 272 && window.innerWidth - rect.left >= 272);
+    }
+    setOpen((v) => !v);
+  };
 
   // Click-outside + Escape close.
   // Mirrors the same pattern from CoupleChecklist.jsx (the only
@@ -107,7 +119,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
     <div className="relative flex-shrink-0" ref={rootRef}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('用戶選單', 'Account menu')}
@@ -136,7 +148,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
           role="menu"
           aria-label={t('用戶選單', 'Account menu')}
           data-testid="user-menu-panel"
-          className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+          className={`absolute ${alignLeft ? 'left-0' : 'right-0'} top-full mt-2 w-64 max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150`}
         >
           {/* Header strip — email + membership status */}
           <div className="px-4 py-3 bg-gradient-to-br from-slate-50 to-rose-50 border-b border-slate-100">
