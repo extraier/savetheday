@@ -40,6 +40,7 @@
 // top with the same shadow + border as the main header so it
 // feels like the same chrome class.
 
+import { useUiLang } from '../lib/uiLang';
 import { LogOut, Settings, Inbox } from 'lucide-react';
 
 export function VendorTopBar({
@@ -60,6 +61,7 @@ export function VendorTopBar({
   onOpenInbox = null,
   showInboxButton = true,
 }) {
+  const { t: tx } = useUiLang();
   // Nothing to render when every action is hidden AND there's no
   // bell. The "vendor identity" left side is not enough alone —
   // skip the bar entirely so the page doesn't waste vertical space.
@@ -78,7 +80,7 @@ export function VendorTopBar({
           {vendorName ? (
             <>
               <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                商戶後台
+                {tx('商戶後台', 'Vendor dashboard')}
               </div>
               <div
                 className="font-bold text-slate-800 text-sm sm:text-base truncate"
@@ -92,7 +94,7 @@ export function VendorTopBar({
               )}
             </>
           ) : (
-            <div className="text-xs text-slate-400">商戶後台</div>
+            <div className="text-xs text-slate-400">{tx('商戶後台', 'Vendor dashboard')}</div>
           )}
         </div>
         {/* Right: actions. All flex-shrink-0 so they never get
@@ -107,12 +109,12 @@ export function VendorTopBar({
               type="button"
               onClick={onManageProfile}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 text-sm transition-colors whitespace-nowrap"
-              title="管理商戶專頁"
-              aria-label="管理商戶專頁"
+              title={tx('管理商戶專頁', 'Manage your vendor page')}
+              aria-label={tx('管理商戶專頁', 'Manage your vendor page')}
               data-testid="vendor-top-bar-manage"
             >
               <Settings className="w-4 h-4" />
-              <span className="hidden sm:inline">管理專頁</span>
+              <span className="hidden sm:inline">{tx('管理專頁', 'Manage page')}</span>
             </button>
           )}
           {showInboxButton && onOpenInbox && (
@@ -124,8 +126,8 @@ export function VendorTopBar({
               // the top-right corner with a white ring so the
               // badge sits cleanly over the icon on hover).
               className="relative text-slate-600 hover:text-slate-800 p-2 rounded-lg hover:bg-slate-100 transition-colors flex-shrink-0"
-              title="訊息收件匣"
-              aria-label="訊息收件匣"
+              title={tx('訊息收件匣', 'Inbox')}
+              aria-label={tx('訊息收件匣', 'Inbox')}
               data-testid="vendor-top-bar-inbox"
             >
               <Inbox className="w-5 h-5" />
@@ -145,12 +147,12 @@ export function VendorTopBar({
               type="button"
               onClick={onLogout}
               className="bg-slate-700 hover:bg-slate-800 text-white font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 text-sm transition-colors border border-slate-600 whitespace-nowrap"
-              title="登出商戶帳號"
-              aria-label="登出商戶帳號"
+              title={tx('登出商戶帳號', 'Sign out of vendor account')}
+              aria-label={tx('登出商戶帳號', 'Sign out of vendor account')}
               data-testid="vendor-top-bar-logout"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">登出</span>
+              <span className="hidden sm:inline">{tx('登出', 'Sign out')}</span>
             </button>
           )}
         </div>
