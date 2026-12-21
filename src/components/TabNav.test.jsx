@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { TabNav } from './TabNav';
 
 describe('TabNav', () => {
-  it('renders every couple tab so a phone can wrap them instead of clipping', () => {
-    const { container } = render(
+  it('renders every couple tab in one scrollable row', () => {
+    render(
       <TabNav userRole="owner" currentView="couple-checklist" isPremium={false} onNavigate={() => {}} />,
     );
     const names = [
@@ -22,6 +22,31 @@ describe('TabNav', () => {
       expect(screen.getByRole('tab', { name: new RegExp(name) })).toBeTruthy();
     }
     expect(screen.getAllByRole('tab')).toHaveLength(9);
-    expect(container.firstChild.className).toContain('flex-wrap');
+    const list = screen.getByRole('tablist');
+    expect(list.className).toContain('flex-nowrap');
+    expect(list.className).toContain('overflow-x-auto');
+    // Everything fits in jsdom (zero widths), so no arrows.
+    expect(screen.queryByRole('button', { name: /向右|下一組|Scroll right/ })).toBeNull();
+  });
+
+  it('shows a right arrow when tabs overflow and scrolls on tap', () => {
+    const sw = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+    const cw = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+    const scrollBy = vi.fn();
+    HTMLElement.prototype.scrollBy = scrollBy;
+    try {
+      render(
+        <TabNav userRole="owner" currentView="couple-checklist" isPremium={false} onNavigate={() => {}} />,
+      );
+      const right = screen.getByRole('button', { name: '下一組' });
+      expect(screen.queryByRole('button', { name: '上一組' })).toBeNull();
+      fireEvent.click(right);
+      expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: expect.any(Number) }));
+      expect(scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+    } finally {
+      sw.mockRestore();
+      cw.mockRestore();
+      delete HTMLElement.prototype.scrollBy;
+    }
   });
 });

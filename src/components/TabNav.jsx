@@ -1,4 +1,5 @@
-import { Camera, Crown } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, ChevronLeft, ChevronRight, Crown } from 'lucide-react';
 import { tabLabel, tabsForRole } from '../lib/tabs';
 import { useUiLang } from '../lib/uiLang';
 
@@ -7,8 +8,48 @@ export function TabNav({ userRole, currentView, isPremium, helperPerms, onNaviga
   // surfaced in the role-switcher pill row (RoleSimulator.jsx), not here.
   const { lang, t } = useUiLang();
   const tabs = tabsForRole(userRole, helperPerms, false).map(([v, l]) => [v, tabLabel(l, lang)]);
+  // One scrollable row on every screen size. Arrow buttons appear only on
+  // the side that has hidden tabs, so phones get one line instead of three.
+  const scrollRef = useRef(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+  const updateArrows = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    updateArrows();
+    window.addEventListener('resize', updateArrows);
+    return () => window.removeEventListener('resize', updateArrows);
+  }, [updateArrows, tabs.length, lang]);
+  useEffect(() => {
+    // Keep the current tab visible when it is off to one side.
+    const el = scrollRef.current;
+    const active = el && el.querySelector('[aria-selected="true"]');
+    if (active && typeof active.scrollIntoView === 'function') {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [currentView]);
+  const scrollBy = (dir) => {
+    const el = scrollRef.current;
+    if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.7), behavior: 'smooth' });
+  };
+  const arrow = 'absolute top-0 bottom-0 z-10 flex items-center px-1 text-slate-500 hover:text-slate-800';
   return (
-    <div className="flex flex-wrap lg:flex-nowrap lg:overflow-x-auto gap-x-1" role="tablist" aria-label={t('婚禮專案', 'Wedding project')}>
+    <div className="relative">
+      {canLeft && (
+        <button type="button" onClick={() => scrollBy(-1)} aria-label={t('上一組', 'Scroll left')} className={`${arrow} left-0 bg-gradient-to-r from-white via-white to-transparent pr-3`}>
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+      )}
+      {canRight && (
+        <button type="button" onClick={() => scrollBy(1)} aria-label={t('下一組', 'Scroll right')} className={`${arrow} right-0 bg-gradient-to-l from-white via-white to-transparent pl-3`}>
+          <ChevronRight className="w-5 h-5" />
+        </button>
+      )}
+    <div ref={scrollRef} onScroll={updateArrows} className="flex flex-nowrap overflow-x-auto gap-x-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={t('婚禮專案', 'Wedding project')}>
       {tabs.map(([view, label]) => {
         // Owner uses rose palette, reception/helper uses indigo, vendor uses emerald
         const color = userRole === 'owner' ? 'rose' : userRole === 'vendor' ? 'emerald' : 'indigo';
@@ -29,6 +70,7 @@ export function TabNav({ userRole, currentView, isPremium, helperPerms, onNaviga
           </NavTab>
         );
       })}
+    </div>
     </div>
   );
 }

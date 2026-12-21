@@ -22,10 +22,10 @@ export function weddingOverview(guests, photos) {
 }
 
 export const OVERVIEW_SEGMENTS = [
-  { key: 'attending', label: '出席', color: '#059669' },
-  { key: 'declined', label: '唔出席', color: '#94a3b8' },
-  { key: 'viewed', label: '已打開未回覆', color: '#6366f1' },
-  { key: 'pending', label: '未回覆', color: '#f59e0b' },
+  { key: 'attending', label: '出席', labelEn: 'Attending', color: '#059669' },
+  { key: 'declined', label: '唔出席', labelEn: 'Not attending', color: '#94a3b8' },
+  { key: 'viewed', label: '已打開未回覆', labelEn: 'Opened, no reply', color: '#6366f1' },
+  { key: 'pending', label: '未回覆', labelEn: 'No reply yet', color: '#f59e0b' },
 ];
 
 /** SVG arc segments (stroke-dasharray) for a ring of circumference `c`. */
