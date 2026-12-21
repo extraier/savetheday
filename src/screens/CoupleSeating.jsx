@@ -41,6 +41,7 @@
  * Permissions: CoupleSeating is owner/co-owner only. The helper
  * drag-drop variant is HelperSeatingEdit (Phase 2.2).
  */
+import { useUiLang } from '../lib/uiLang';
 import { attendingHeads, rsvpSummary } from '../lib/rsvp';
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
@@ -140,6 +141,7 @@ const TableNode = memo(function TableNode({
   handlers,
   guestsById,
 }) {
+  const { t: tx } = useUiLang();
   const { onTablePointerDown, onAssign, setFocusedTableId } = handlers;
   const livePill = formatLivePill(liveBadge);
   const isRound = t.shape === 'round';
@@ -162,7 +164,7 @@ const TableNode = memo(function TableNode({
   };
   // P13.3 — Two-pill stack BELOW the table body.
   // v4 (2026-09-18): label centered, pills hang below.
-  const countLabel = `${filled}/${t.capacity} 座位`;
+  const countLabel = tx(`${filled}/${t.capacity} 座位`, `${filled}/${t.capacity} seats`);
   const catLabel = t.tableCategory;
   const countH = isRound ? 18 : 20;
   const catH = isRound ? 14 : 18;
@@ -187,7 +189,7 @@ const TableNode = memo(function TableNode({
       transform={`translate(${t.x}, ${t.y}) rotate(${t.rotation ?? 0} ${w / 2} ${h / 2})`}
       tabIndex={focused ? 0 : -1}
       role="button"
-      aria-label={`${t.label || t.id}, ${isRound ? '圓枱' : '長枱'}, 容量 ${t.capacity}, 已坐 ${filled}${overflow ? ', 超出容量' : ''}`}
+      aria-label={tx(`${t.label || t.id}, ${isRound ? '圓枱' : '長枱'}, 容量 ${t.capacity}, 已坐 ${filled}${overflow ? ', 超出容量' : ''}`, `${t.label || t.id}, ${isRound ? 'round' : 'long'} table, capacity ${t.capacity}, ${filled} seated${overflow ? ', over capacity' : ''}`)}
       onFocus={() => setFocusedTableId(t.id)}
       style={{
         cursor: isDragging ? 'grabbing' : 'grab',
@@ -207,7 +209,7 @@ const TableNode = memo(function TableNode({
         onAssign(guestId, t.id, guestsById && guestsById[guestId]?.name);
       }}
     >
-      <title>{`${t.label || t.id} - ${isRound ? '圓枱' : '長枱'} ${t.capacity}位`}</title>
+      <title>{tx(`${t.label || t.id} - ${isRound ? '圓枱' : '長枱'} ${t.capacity}位`, `${t.label || t.id} - ${isRound ? 'round' : 'long'} ${t.capacity} seats`)}</title>
       {isRound ? (
         <ellipse
           cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2}
@@ -241,7 +243,7 @@ const TableNode = memo(function TableNode({
           data-testid={`table-count-pill-${t.id}`}
           data-filled={filled}
           data-capacity={t.capacity}
-          title={`已分配 ${filled}/${t.capacity} 座位`}
+          title={tx(`已分配 ${filled}/${t.capacity} 座位`, `${filled}/${t.capacity} seats assigned`)}
           style={{
             background: overflow ? '#FEF2F2' : '#F1F5F9',
             border: overflow
@@ -271,7 +273,7 @@ const TableNode = memo(function TableNode({
           xmlns="http://www.w3.org/1999/xhtml"
           data-testid={`table-category-pill-${t.id}`}
           data-category={t.tableCategory}
-          title={`分類：${t.tableCategory}`}
+          title={tx(`分類：${t.tableCategory}`, `Type: ${t.tableCategory}`)}
           style={{
             background: overflow ? '#FEF2F2' : '#FFFFFF',
             border: '1px solid #E2E8F0',
@@ -356,7 +358,7 @@ const TableNode = memo(function TableNode({
             xmlns="http://www.w3.org/1999/xhtml"
             data-testid={`live-pill-${t.id}`}
             data-checked-in={liveBadge.checkedIn}
-            title={`已入座 ${liveBadge.checkedIn}/${liveBadge.filled}/${liveBadge.capacity}`}
+            title={tx(`已入座 ${liveBadge.checkedIn}/${liveBadge.filled}/${liveBadge.capacity}`, `Seated ${liveBadge.checkedIn}/${liveBadge.filled}/${liveBadge.capacity}`)}
             style={{
               background: '#ECFDF5',
               border: '1px solid #6EE7B7',
@@ -409,6 +411,7 @@ export function SeatingCanvas({
   // canvas simply does not render it when role='helper'.
   onRequestApplyPreset = null,
 }) {
+  const { t: tx } = useUiLang();
   // Live data
   const [tables, setTables] = useState([]);
   const [meta, setMeta] = useState(null);
@@ -600,10 +603,10 @@ export function SeatingCanvas({
           { ...next, updatedAt: Date.now() },
           { merge: true },
         );
-        showToast('已儲存');
+        showToast(tx('已儲存', 'Saved'));
       } catch (e) {
         console.error('[seating] saveMeta', e);
-        showToast('儲存失敗，請重試');
+        showToast(tx('儲存失敗，請重試', 'Save failed, try again'));
       }
     },
     [ownerUid, eventId, showToast],
@@ -649,15 +652,15 @@ export function SeatingCanvas({
           );
           const cap = cfg.budgetCap;
           const msg = cap > 0
-            ? `${rest.label || '枱'} 加位至 ${rest.capacity} 人 · 總預估 ${formatHKD(projection.newProjectedCost, { short: true })} / ${formatHKD(cap, { short: true })}`
-            : `${rest.label || '枱'} 加位至 ${rest.capacity} 人 · 總預估 ${formatHKD(projection.newProjectedCost, { short: true })}`;
+            ? tx(`${rest.label || '枱'} 加位至 ${rest.capacity} 人 · 總預估 ${formatHKD(projection.newProjectedCost, { short: true })} / ${formatHKD(cap, { short: true })}`, `${rest.label || 'Table'} now seats ${rest.capacity} · estimate ${formatHKD(projection.newProjectedCost, { short: true })} / ${formatHKD(cap, { short: true })}`)
+            : tx(`${rest.label || '枱'} 加位至 ${rest.capacity} 人 · 總預估 ${formatHKD(projection.newProjectedCost, { short: true })}`, `${rest.label || 'Table'} now seats ${rest.capacity} · estimate ${formatHKD(projection.newProjectedCost, { short: true })}`);
           showToast(msg);
         } else {
-          showToast(id ? '已更新' : '已新增');
+          showToast(id ? tx('已更新', 'Updated') : tx('已新增', 'Added'));
         }
       } catch (e) {
         console.error('[seating] saveTable', e);
-        showToast('儲存失敗，請重試');
+        showToast(tx('儲存失敗，請重試', 'Save failed, try again'));
       }
     },
     [ownerUid, eventId, showToast],
@@ -671,10 +674,10 @@ export function SeatingCanvas({
           doc(db, seatingItemPath(APP_ID, { ownerUid, eventId, collection: 'tables', itemId: tableId })),
         );
         invalidateScannerTablesCache(ownerUid, eventId);
-        showToast('已刪除');
+        showToast(tx('已刪除', 'Deleted'));
       } catch (e) {
         console.error('[seating] deleteTable', e);
-        showToast('刪除失敗，請重試');
+        showToast(tx('刪除失敗，請重試', 'Delete failed, try again'));
       }
     },
     [ownerUid, eventId, showToast],
@@ -694,7 +697,7 @@ export function SeatingCanvas({
       // Sanity: confirm if user already has tables
       if (tablesRef.current.length > 0) {
         const ok = typeof window !== 'undefined' && window.confirm(
-          '繼續會清空現有嘅枱同座位。確定要套用新 preset 嗎？',
+          tx('繼續會清空現有嘅枱同座位。確定要套用新 preset 嗎？', 'This clears the current tables and seats. Apply the new preset?'),
         );
         if (!ok) return;
       }
@@ -730,10 +733,10 @@ export function SeatingCanvas({
         await batch.commit();
         invalidateScannerTablesCache(ownerUid, eventId);
         setPresetsOpen(false);
-        showToast(`已套用 ${presetLabel(preset, opts)} preset`);
+        showToast(tx(`已套用 ${presetLabel(preset, opts)} preset`, `Applied preset ${presetLabel(preset, opts)}`));
       } catch (e) {
         console.error('[seating] applyPreset', e);
-        showToast('套用 preset 失敗，請重試');
+        showToast(tx('套用 preset 失敗，請重試', 'Applying preset failed, try again'));
       }
     },
     [ownerUid, eventId, showToast],
@@ -751,7 +754,7 @@ export function SeatingCanvas({
       if (role === 'helper') {
         const table = tablesRef.current.find((t) => t.id === tableId);
         if (table && !HELPER_WRITABLE_TABLE_CATEGORIES.includes(table.tableCategory)) {
-          showToast(`家族枱（${table.label || tableId}）只能由主人分配`);
+          showToast(tx(`家族枱（${table.label || tableId}）只能由主人分配`, `Only the couple can seat guests at family table ${table.label || tableId}`));
           return { ok: false };
         }
       }
@@ -762,7 +765,7 @@ export function SeatingCanvas({
         assignmentsRef.current,
       );
       if (!validation.ok) {
-        showToast('無法分配此賓客到此枱');
+        showToast(tx('無法分配此賓客到此枱', 'Cannot assign this guest to this table'));
         return { ok: false };
       }
       const docId = buildAssignmentDocId(guestId);
@@ -781,11 +784,11 @@ export function SeatingCanvas({
           );
         }
         await batch.commit();
-        showToast(`已加 ${guestName || '賓客'} → ${label}`);
+        showToast(tx(`已加 ${guestName || '賓客'} → ${label}`, `Added ${guestName || 'guest'} → ${label}`));
         return { ok: true };
       } catch (e) {
         console.error('[seating] saveAssignment', e);
-        showToast('分配失敗，請重試');
+        showToast(tx('分配失敗，請重試', 'Assign failed, try again'));
         return { ok: false };
       }
     },
@@ -824,7 +827,7 @@ export function SeatingCanvas({
       { prefer: 'tightest' },
     );
     if (plan.newAssignments.length === 0) {
-      showToast('冇位擺，全部都係孤兒');
+      showToast(tx('冇位擺，全部都係孤兒', 'No free seats; every guest is unseated'));
       return;
     }
     // Write each new assignment.
@@ -860,10 +863,10 @@ export function SeatingCanvas({
     setAutoAssignOpen(false);
     if (plan.remainingOrphans.length > 0) {
       showToast(
-        `已擺 ${ok} 位 · 仲有 ${plan.remainingOrphans.length} 位孤兒 (加多張枱或調大現有枱)`,
+        tx(`已擺 ${ok} 位 · 仲有 ${plan.remainingOrphans.length} 位孤兒 (加多張枱或調大現有枱)`, `Seated ${ok} · ${plan.remainingOrphans.length} still unseated (add a table or raise capacity)`),
       );
     } else {
-      showToast(`已擺晒 ${ok} 位賓客 🎉`);
+      showToast(tx(`已擺晒 ${ok} 位賓客 🎉`, `Seated all ${ok} guests 🎉`));
     }
   }, [ownerUid, eventId, guests, role, showToast]);
 
@@ -883,10 +886,10 @@ export function SeatingCanvas({
           );
         }
         await batch.commit();
-        showToast('已取消座位');
+        showToast(tx('已取消座位', 'Seat removed'));
       } catch (e) {
         console.error('[seating] unassignGuest', e);
-        showToast('取消失敗，請重試');
+        showToast(tx('取消失敗，請重試', 'Remove failed, try again'));
       }
     },
     [ownerUid, eventId, role, showToast],
@@ -1083,10 +1086,10 @@ export function SeatingCanvas({
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (window.confirm(`確定要刪除 ${table.label || table.id}？(刪咗之後賓客會變成未分配)`)) {
+        if (window.confirm(tx(`確定要刪除 ${table.label || table.id}？(刪咗之後賓客會變成未分配)`, `Delete ${table.label || table.id}? Its guests become unassigned.`))) {
           deleteTable(table.id).then(() => {
             setFocusedTableId(null);
-            showToast(`已刪除 ${table.label || table.id}`);
+            showToast(tx(`已刪除 ${table.label || table.id}`, `Deleted ${table.label || table.id}`));
           });
         }
         e.preventDefault();
@@ -1155,8 +1158,8 @@ export function SeatingCanvas({
   if (!ownerUid || !eventId) {
     return (
       <div style={{ padding: 24 }}>
-        <p>請先選擇一個婚禮活動。</p>
-        <button onClick={onBack}>← 返回</button>
+        <p>{tx('請先選擇一個婚禮活動。', 'Choose a wedding first.')}</p>
+        <button onClick={onBack}>{tx('← 返回', '← Back')}</button>
       </div>
     );
   }
@@ -1165,10 +1168,10 @@ export function SeatingCanvas({
     <div data-testid="couple-seating" style={{ padding: 16, maxWidth: 1024, margin: '0 auto' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div>
-          <button onClick={onBack} style={btnGhost}>← 返回</button>
-          <h2 style={{ margin: '8px 0 4px', color: '#0F766E' }}>🪑 Reception 座位表</h2>
+          <button onClick={onBack} style={btnGhost}>{tx('← 返回', '← Back')}</button>
+          <h2 style={{ margin: '8px 0 4px', color: '#0F766E' }}>{tx('🪑 Reception 座位表', '🪑 Reception seating')}</h2>
           <p style={{ margin: 0, color: '#64748B', fontSize: 13 }}>
-            {loading ? '載入緊…' : `現有 ${tables.length} 張枱 · 風格：${presetLabel(meta?.style ?? 'custom')}`}
+            {loading ? tx('載入緊…', 'Loading…') : tx(`現有 ${tables.length} 張枱 · 風格：${presetLabel(meta?.style ?? 'custom')}`, `${tables.length} tables · style: ${presetLabel(meta?.style ?? 'custom')}`)}
           </p>
           {/* P13.4.1 — Budget pill. Shows projected cost vs cap
               (or "no cap" if budgetCap=0). Owner-only chrome. */}
@@ -1200,7 +1203,7 @@ export function SeatingCanvas({
                     : '1px solid #14B8A6',
                   color: summary.overBudget ? '#991B1B' : '#065F46',
                 }}
-                title={noCap ? '設定預算上限' : '預算詳情'}
+                title={noCap ? tx('設定預算上限', 'Set a budget cap') : tx('預算詳情', 'Budget details')}
               >
                 💰{' '}
                 <span>{formatHKD(summary.projectedCost, { short: true })}</span>
@@ -1242,7 +1245,7 @@ export function SeatingCanvas({
                   />
                 </span>
                 <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 10 }}>
-                  · 每人 ${cfg.costPerHead}
+                  · {tx('每人', 'per guest')} ${cfg.costPerHead}
                 </span>
               </div>
             );
@@ -1262,8 +1265,8 @@ export function SeatingCanvas({
               <button
                 onClick={() => setShortcutsOpen(true)}
                 data-testid="shortcuts-btn"
-                title="快捷鍵一覽 (按 ? 鍵)"
-                aria-label="快捷鍵一覽"
+                title={tx('快捷鍵一覽 (按 ? 鍵)', 'Keyboard shortcuts (press ?)')}
+                aria-label={tx('快捷鍵一覽', 'Keyboard shortcuts')}
                 style={{
                   ...btnGhost,
                   padding: '6px 10px',
@@ -1279,8 +1282,8 @@ export function SeatingCanvas({
                 disabled={tables.length === 0}
                 title={
                   tables.length === 0
-                    ? '需要先有枱先可以生成 Find-Seat QR'
-                    : '生成一個公開 QR，賓客用手機掃就睇到座位表'
+                    ? tx('需要先有枱先可以生成 Find-Seat QR', 'Add tables first to make a Find-Seat QR')
+                    : tx('生成一個公開 QR，賓客用手機掃就睇到座位表', 'Make a public QR; guests scan it to see the seating')
                 }
                 style={{
                   ...btnSecondary,
@@ -1296,8 +1299,8 @@ export function SeatingCanvas({
                 disabled={tables.length === 0}
                 title={
                   tables.length === 0
-                    ? '需要先套用 preset 或者新增枱先可以用自動排位'
-                    : '將未分配嘅賓客自動擺入仍有空位嘅枱'
+                    ? tx('需要先套用 preset 或者新增枱先可以用自動排位', 'Apply a preset or add tables before auto-seating')
+                    : tx('將未分配嘅賓客自動擺入仍有空位嘅枱', 'Auto-seat unassigned guests at tables with space')
                 }
                 style={{
                   ...btnSecondary,
@@ -1305,10 +1308,10 @@ export function SeatingCanvas({
                   cursor: tables.length === 0 ? 'not-allowed' : 'pointer',
                 }}
               >
-                🎯 自動排位
+                {tx('🎯 自動排位', '🎯 Auto-seat')}
               </button>
               <button onClick={() => setPresetsOpen(true)} style={btnSecondary}>
-                ⚙️ 套用 preset
+                {tx('⚙️ 套用 preset', '⚙️ Apply preset')}
               </button>
             </>
           )}
@@ -1339,7 +1342,7 @@ export function SeatingCanvas({
           onKeyDown={onSvgKeyDown}
           tabIndex={0}
           role="application"
-          aria-label={`座位表畫布，共 ${normalizedTables.length} 張枱。撳 Tab 移動焦點，方向鍵移枱，Enter 開編輯，Esc 取消。`}
+          aria-label={tx(`座位表畫布，共 ${normalizedTables.length} 張枱。撳 Tab 移動焦點，方向鍵移枱，Enter 開編輯，Esc 取消。`, `Seating canvas, ${normalizedTables.length} tables. Tab moves focus, arrow keys move a table, Enter edits, Esc cancels.`)}
           data-testid="seating-canvas"
           style={{
             display: 'block',
@@ -1389,7 +1392,7 @@ export function SeatingCanvas({
                 pointerEvents="none"
                 style={{ userSelect: 'none' }}
               >
-                💃 中央 Dance Floor 🕺
+                {tx('💃 中央 Dance Floor 🕺', '💃 Dance floor 🕺')}
               </text>
             </g>
           )}
@@ -1430,8 +1433,8 @@ export function SeatingCanvas({
             }}
           >
             <div>
-              <p style={{ marginBottom: 12 }}>空白 floor plan</p>
-              <p style={{ fontSize: 12 }}>撳空白處加枱，或者用右上「套用 preset」一鍵生成</p>
+              <p style={{ marginBottom: 12 }}>{tx('空白 floor plan', 'Empty floor plan')}</p>
+              <p style={{ fontSize: 12 }}>{tx('撳空白處加枱，或者用右上「套用 preset」一鍵生成', 'Tap an empty spot to add a table, or use "Apply preset" at the top right')}</p>
             </div>
           </div>
         )}
@@ -1455,7 +1458,7 @@ export function SeatingCanvas({
             .filter((row) => row.fit.fits)
             .sort((a, b) => a.table.capacity - b.table.capacity);
           if (sorted.length === 0) {
-            showToast('冇適合嘅枱，建議你加多張枱或者調容量');
+            showToast(tx('冇適合嘅枱，建議你加多張枱或者調容量', 'No suitable table; add a table or raise capacity'));
             return;
           }
           saveAssignment(guestId, sorted[0].table.id, g.name);
@@ -1465,18 +1468,18 @@ export function SeatingCanvas({
       <p style={{ marginTop: 8, color: '#64748B', fontSize: 11 }}>
         {role === 'owner' ? (
           <>
-            撳空白 = 加新枱 · 撳枱 = 編輯 · 拖枱 = 搬位 · 拖賓客到枱 = 分配座位
+            {tx('撳空白 = 加新枱 · 撳枱 = 編輯 · 拖枱 = 搬位 · 拖賓客到枱 = 分配座位', 'Tap empty = add table · tap table = edit · drag table = move · drag guest to table = seat')}
           </>
         ) : (
           <>
-            助手模式：可以拖賓客到 <strong>朋友/同事/小朋友/其他</strong> 枱。家族枱同主家席只能由主人改。
+            {tx('助手模式：可以拖賓客到', 'Helper mode: you can drag guests to')} <strong>{tx('朋友/同事/小朋友/其他', 'friends / colleagues / kids / other')}</strong> {tx('枱。家族枱同主家席只能由主人改。', 'tables. Family and head tables are owner-only.')}
           </>
         )}
       </p>
       {role === 'owner' && (
         <p style={{ marginTop: 4, color: '#64748B', fontSize: 11 }}>
-          <span style={{ background: '#ECFDF5', padding: '0 4px', borderRadius: 4 }}>✓ 已入座 X/Y/Z</span>
-          {' '} = 接待已掃描嘅即時人數 (X 入座 / Y 已分配 / Z 座位上限)
+          <span style={{ background: '#ECFDF5', padding: '0 4px', borderRadius: 4 }}>{tx('✓ 已入座 X/Y/Z', '✓ Seated X/Y/Z')}</span>
+          {' '} {tx('= 接待已掃描嘅即時人數 (X 入座 / Y 已分配 / Z 座位上限)', '= live count from reception scans (X seated / Y assigned / Z capacity)')}
         </p>
       )}
 
@@ -1493,7 +1496,7 @@ export function SeatingCanvas({
           onSave={saveTable}
           onCancel={() => setEditingTable(null)}
           onDelete={editingTable.id ? () => {
-            if (typeof window !== 'undefined' && window.confirm(`刪除 ${editingTable.label}?`)) {
+            if (typeof window !== 'undefined' && window.confirm(tx(`刪除 ${editingTable.label}?`, `Delete ${editingTable.label}?`))) {
               deleteTable(editingTable.id).then(() => setEditingTable(null));
             }
           } : null}
@@ -1517,7 +1520,7 @@ export function SeatingCanvas({
           — Suspense boundary keeps the seating screen responsive
           while the chunk downloads. */}
       {budgetSheetOpen && (
-        <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>載入緊預算設定…</div></div>}>
+        <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>{tx('載入緊預算設定…', 'Loading budget settings…')}</div></div>}>
           <BudgetSheet
             costPerHead={meta?.costPerHead ?? DEFAULT_COST_PER_HEAD}
             budgetCap={meta?.budgetCap ?? DEFAULT_BUDGET_CAP}
@@ -1537,12 +1540,12 @@ export function SeatingCanvas({
                 setBudgetSheetOpen(false);
                 showToast(
                   cap > 0
-                    ? `已設定預算上限 ${formatHKD(cap, { short: true })} · 每人 ${formatHKD(cph)}`
-                    : `已設定每人成本 ${formatHKD(cph)} (不設上限)`,
+                    ? tx(`已設定預算上限 ${formatHKD(cap, { short: true })} · 每人 ${formatHKD(cph)}`, `Budget cap ${formatHKD(cap, { short: true })} · ${formatHKD(cph)} per guest`)
+                    : tx(`已設定每人成本 ${formatHKD(cph)} (不設上限)`, `Cost per guest ${formatHKD(cph)} (no cap)`),
                 );
               } catch (e) {
                 console.error('[seating] saveBudget', e);
-                showToast('儲存失敗，請重試');
+                showToast(tx('儲存失敗，請重試', 'Save failed, try again'));
               }
             }}
             onCancel={() => setBudgetSheetOpen(false)}
@@ -1567,7 +1570,7 @@ export function SeatingCanvas({
               : undefined,
           }));
         return (
-          <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>載入緊自動排位…</div></div>}>
+          <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>{tx('載入緊自動排位…', 'Loading auto-seat…')}</div></div>}>
             <AutoAssignSheet
               unassigned={unassigned}
               tables={normalizedTables}
@@ -1591,7 +1594,7 @@ export function SeatingCanvas({
           boundary keeps the seating screen responsive while the
           QR sheet chunk downloads. */}
       {findSeatOpen && tables.length > 0 && (
-        <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>載入緊 QR sheet…</div></div>}>
+        <Suspense fallback={<div style={modalBackdrop}><div style={{ ...modalCard, textAlign: 'center' }}>{tx('載入緊 QR sheet…', 'Loading QR sheet…')}</div></div>}>
           <FindSeatSheet
             ownerUid={ownerUid}
             eventId={eventId}
@@ -1613,7 +1616,7 @@ export function SeatingCanvas({
           fallback={
             <div style={modalBackdrop}>
               <div style={{ ...modalCard, textAlign: 'center' }}>
-                載入緊快捷鍵一覽…
+                {tx('載入緊快捷鍵一覽…', 'Loading shortcuts…')}
               </div>
             </div>
           }
@@ -1651,21 +1654,22 @@ function TableEditorModal({
   onCancel,
   onDelete,
 }) {
+  const { t: tx } = useUiLang();
   const [draft, setDraft] = useState(initial);
   useEffect(() => setDraft(initial), [initial]);
   const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
   return (
     <div
       role="dialog"
-      aria-label="編輯枱"
+      aria-label={tx('編輯枱', 'Edit table')}
       data-testid="seating-table-editor"
       style={modalBackdrop}
       onClick={onCancel}
     >
       <div style={modalCard} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0, color: '#0F766E' }}>{initial.id ? '編輯枱' : '新枱'}</h3>
+        <h3 style={{ marginTop: 0, color: '#0F766E' }}>{initial.id ? tx('編輯枱', 'Edit table') : tx('新枱', 'New table')}</h3>
         <label style={label}>
-          標籤
+          {tx('標籤', 'Label')}
           <input
             value={draft.label ?? ''}
             onChange={(e) => set('label', e.target.value)}
@@ -1674,20 +1678,20 @@ function TableEditorModal({
           />
         </label>
         <label style={label}>
-          形狀
+          {tx('形狀', 'Shape')}
           <select
             value={draft.shape}
             onChange={(e) => set('shape', e.target.value)}
             data-testid="seating-table-shape"
             style={input}
           >
-            <option value="round">圓枱（圍）</option>
-            <option value="rect">長枱（西式）</option>
-            <option value="long">超長枱（主家席）</option>
+            <option value="round">{tx('圓枱（圍）', 'Round')}</option>
+            <option value="rect">{tx('長枱（西式）', 'Rectangle (western)')}</option>
+            <option value="long">{tx('超長枱（主家席）', 'Long (head table)')}</option>
           </select>
         </label>
         <label style={label}>
-          容量 (1-40)
+          {tx('容量 (1-40)', 'Capacity (1-40)')}
           <input
             type="number"
             min={1}
@@ -1699,26 +1703,26 @@ function TableEditorModal({
           />
         </label>
         <label style={label}>
-          類別
+          {tx('類別', 'Type')}
           <select
             value={draft.tableCategory}
             onChange={(e) => set('tableCategory', e.target.value)}
             data-testid="seating-table-category"
             style={input}
           >
-            <option value="bride_groom">主家席</option>
-            <option value="groomsmen">兄弟姊妹席</option>
-            <option value="bridesmaid">姐妹席</option>
-            <option value="elder_family">長輩席</option>
-            <option value="friends">朋友席</option>
-            <option value="kids">小朋友席</option>
-            <option value="colleagues">同事席</option>
-            <option value="ceremony">證婚席</option>
-            <option value="other">其他</option>
+            <option value="bride_groom">{tx('主家席', 'Head table')}</option>
+            <option value="groomsmen">{tx('兄弟姊妹席', 'Groomsmen')}</option>
+            <option value="bridesmaid">{tx('姐妹席', 'Bridesmaids')}</option>
+            <option value="elder_family">{tx('長輩席', 'Elders')}</option>
+            <option value="friends">{tx('朋友席', 'Friends')}</option>
+            <option value="kids">{tx('小朋友席', 'Kids')}</option>
+            <option value="colleagues">{tx('同事席', 'Colleagues')}</option>
+            <option value="ceremony">{tx('證婚席', 'Ceremony')}</option>
+            <option value="other">{tx('其他', 'Other')}</option>
           </select>
         </label>
         <label style={label}>
-          旋轉（0/90/180/270）
+          {tx('旋轉（0/90/180/270）', 'Rotation (0/90/180/270)')}
           <input
             type="number"
             min={0}
@@ -1751,25 +1755,25 @@ function TableEditorModal({
               color: '#0F766E',
             }}
           >
-            <div style={{ fontWeight: 600, marginBottom: 4 }}>💰 本枱成本</div>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>{tx('💰 本枱成本', '💰 Table cost')}</div>
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
               <span>
-                已分配{' '}
+                {tx('已分配', 'Assigned')}{' '}
                 <strong data-testid="per-table-filled-count">
                   {filledCount}
                 </strong>{' '}
-                人 ·{' '}
+                {tx('人', 'ppl')} ·{' '}
                 <strong data-testid="per-table-current-cost">
                   {formatHKD(filledCount * costPerHead)}
                 </strong>
               </span>
               <span style={{ color: '#64748B' }}>
-                滿座{' '}
-                <strong>{draft.capacity ?? 10}</strong> 人 ·{' '}
+                {tx('滿座', 'Full')}{' '}
+                <strong>{draft.capacity ?? 10}</strong> {tx('人', 'ppl')} ·{' '}
                 <strong>
                   {formatHKD((draft.capacity ?? 10) * costPerHead)}
                 </strong>{' '}
-                (上限)
+                {tx('(上限)', '(max)')}
               </span>
             </div>
           </div>
@@ -1777,17 +1781,17 @@ function TableEditorModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
           <div>
             {onDelete && (
-              <button onClick={onDelete} style={btnDanger}>刪除</button>
+              <button onClick={onDelete} style={btnDanger}>{tx('刪除', 'Delete')}</button>
             )}
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={onCancel} style={btnGhost}>取消</button>
+            <button onClick={onCancel} style={btnGhost}>{tx('取消', 'Cancel')}</button>
             <button
               onClick={() => onSave(draft)}
               data-testid="seating-table-save"
               style={btnPrimary}
             >
-              💾 儲存
+              💾 {tx('儲存', 'Save')}
             </button>
           </div>
         </div>
@@ -1797,25 +1801,26 @@ function TableEditorModal({
 }
 
 function PresetSheet({ onPick, onCancel, roundCapacity, roundCount, onOptsChange }) {
+  const { t: tx } = useUiLang();
   return (
     <div role="dialog" style={modalBackdrop} onClick={onCancel}>
       <div style={modalCard} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0, color: '#0F766E' }}>套用 preset</h3>
-        <p style={{ color: '#64748B', fontSize: 13 }}>一鍵生成整個 floor plan 嘅骨架</p>
+        <h3 style={{ marginTop: 0, color: '#0F766E' }}>{tx('套用 preset', 'Apply preset')}</h3>
+        <p style={{ color: '#64748B', fontSize: 13 }}>{tx('一鍵生成整個 floor plan 嘅骨架', 'Generate a whole floor plan in one tap')}</p>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginTop: 12 }}>
           <PresetCard
-            title="中式 N 圍"
-            description={`主家席頂位 + ${roundCount} 圍圓枱環繞舞台（${roundCount} 人/圍）`}
+            title={tx('中式 N 圍', 'Chinese, N tables')}
+            description={tx(`主家席頂位 + ${roundCount} 圍圓枱環繞舞台（${roundCount} 人/圍）`, `Head table at the top + ${roundCount} round tables around the stage`)}
             onClick={() => onPick('chinese')}
           />
           <PresetCard
-            title="西式 8 long"
-            description="Head table 上方 + 8 長枱分兩行 + 中央 dance floor"
+            title={tx('西式 8 long', 'Western, 8 long')}
+            description={tx('Head table 上方 + 8 長枱分兩行 + 中央 dance floor', 'Head table on top + 8 long tables in two rows + dance floor')}
             onClick={() => onPick('western')}
           />
           <PresetCard
-            title="自訂空板"
-            description="清空 + 一張空白 canvas 俾你由零開始"
+            title={tx('自訂空板', 'Blank canvas')}
+            description={tx('清空 + 一張空白 canvas 俾你由零開始', 'Clear everything and start from scratch')}
             onClick={() => onPick('custom')}
           />
         </div>
@@ -1834,18 +1839,18 @@ function PresetSheet({ onPick, onCancel, roundCapacity, roundCount, onOptsChange
           }}
         >
           <div style={{ fontSize: 12, color: '#475569', marginBottom: 8, fontWeight: 600 }}>
-            中式 preset 設定
+            {tx('中式 preset 設定', 'Chinese preset settings')}
           </div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <StepperField
-              label="每圍人數"
+              label={tx('每圍人數', 'Per table')}
               value={roundCapacity}
               options={CHINESE_ROUND_CAPACITY_OPTIONS}
               onChange={(v) => onOptsChange({ roundCapacity: v })}
               testid="round-capacity-stepper"
             />
             <StepperField
-              label="圍數"
+              label={tx('圍數', 'Tables')}
               value={roundCount}
               options={CHINESE_ROUND_COUNT_OPTIONS}
               onChange={(v) => onOptsChange({ roundCount: v })}
@@ -1855,12 +1860,12 @@ function PresetSheet({ onPick, onCancel, roundCapacity, roundCount, onOptsChange
               data-testid="preset-preview-label"
               style={{ fontSize: 12, color: '#0F766E', fontWeight: 600, marginLeft: 'auto' }}
             >
-              中式 {roundCount} 圍 · {roundCapacity}人/圍
+              {tx(`中式 ${roundCount} 圍 · ${roundCapacity}人/圍`, `Chinese: ${roundCount} tables · ${roundCapacity} per table`)}
             </span>
           </div>
         </div>
         <div style={{ marginTop: 16, textAlign: 'right' }}>
-          <button onClick={onCancel} style={btnGhost}>取消</button>
+          <button onClick={onCancel} style={btnGhost}>{tx('取消', 'Cancel')}</button>
         </div>
       </div>
     </div>
@@ -1951,8 +1956,8 @@ function presetLabel(style, opts = {}) {
     const cnt = opts.roundCount ?? 12;
     return `中式 ${cnt} 圍 · ${cap}人/圍`;
   }
-  if (style === 'western') return '西式 8 long';
-  return '自訂空板';
+  if (style === 'western') return tx('西式 8 long', 'Western, 8 long');
+  return tx('自訂空板', 'Blank canvas');
 }
 
 // P13.4.5 perf — modal + button styles live in a shared
@@ -1997,6 +2002,7 @@ function GuestPanel({
   onUnassign,
   onSuggest,
 }) {
+  const { t: tx } = useUiLang();
   const [query, setQuery] = useState('');
   const [showOnlyUnassigned, setShowOnlyUnassigned] = useState(true);
 
@@ -2046,12 +2052,12 @@ function GuestPanel({
       }}
     >
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-        <strong style={{ color: '#0F766E', fontSize: 14 }}>👥 賓客名單</strong>
+        <strong style={{ color: '#0F766E', fontSize: 14 }}>{tx('👥 賓客名單', '👥 Guests')}</strong>
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜尋賓客…"
+          placeholder={tx('搜尋賓客…', 'Search guests…')}
           data-testid="guest-search"
           style={{
             flex: 1,
@@ -2068,20 +2074,20 @@ function GuestPanel({
             onChange={(e) => setShowOnlyUnassigned(e.target.checked)}
             data-testid="only-unassigned"
           />
-          只顯示未分配
+          {tx('只顯示未分配', 'Unassigned only')}
         </label>
       </div>
 
       {rsvp.replied > 0 && (
         <p data-testid="seating-rsvp" style={{ margin: '0 0 8px', fontSize: 13, color: '#334155' }}>
-          <strong>RSVP 出席 {rsvp.heads} 位</strong>
-          {' '}· 未回覆 {rsvp.pending} 張邀請 · 未能出席 {rsvp.declined} 張
+          <strong>{tx(`RSVP 出席 ${rsvp.heads} 位`, `RSVP attending: ${rsvp.heads}`)}</strong>
+          {' '}{tx(`· 未回覆 ${rsvp.pending} 張邀請 · 未能出席 ${rsvp.declined} 張`, `· ${rsvp.pending} no reply · ${rsvp.declined} declined`)}
         </p>
       )}
 
       {filtered.length === 0 && (
         <p style={{ color: '#94A3B8', fontSize: 12, margin: 0 }}>
-          {guests.length === 0 ? '尚未有賓客 — 喺「賓客名單」加入先' : '冇符合嘅賓客'}
+          {guests.length === 0 ? tx('尚未有賓客 — 喺「賓客名單」加入先', 'No guests yet; add them in the guest list first') : tx('冇符合嘅賓客', 'No matching guests')}
         </p>
       )}
 
@@ -2096,7 +2102,7 @@ function GuestPanel({
               data-testid={`guest-chip-${g.id}`}
               data-allergens={allergens.join(',')}
               data-side={g.side || ''}
-              title={allergens.length > 0 ? `過敏: ${allergens.join(', ')}` : g.name}
+              title={allergens.length > 0 ? tx(`過敏: ${allergens.join(', ')}`, `Allergies: ${allergens.join(', ')}`) : g.name}
               style={{
                 background: allergens.length > 0 ? '#FEF3C7' : '#F1F5F9',
                 border: `1px solid ${allergens.length > 0 ? '#F59E0B' : '#CBD5E1'}`,
@@ -2112,11 +2118,11 @@ function GuestPanel({
               }}
             >
               <span style={g.rsvpStatus === 'declined' ? { textDecoration: 'line-through' } : undefined}>
-                {g.name || '(無名)'}
+                {g.name || tx('(無名)', '(no name)')}
               </span>
-              {g.rsvpStatus === 'attending' && <span>出席 {attendingHeads(g)} 位</span>}
-              {g.rsvpStatus === 'declined' && <span>未能出席</span>}
-              {allergens.length > 0 && <span aria-label="過敏">⚠</span>}
+              {g.rsvpStatus === 'attending' && <span>{tx(`出席 ${attendingHeads(g)} 位`, `Attending ${attendingHeads(g)}`)}</span>}
+              {g.rsvpStatus === 'declined' && <span>{tx('未能出席', 'Declined')}</span>}
+              {allergens.length > 0 && <span aria-label={tx('過敏', 'Allergy')}>⚠</span>}
               <button
                 type="button"
                 onClick={() => onSuggest(g.id)}
@@ -2130,8 +2136,8 @@ function GuestPanel({
                   padding: 0,
                   fontSize: 12,
                 }}
-                aria-label={`自動建議枱給 ${g.name}`}
-                title="自動建議合適嘅枱"
+                aria-label={tx(`自動建議枱給 ${g.name}`, `Suggest a table for ${g.name}`)}
+                title={tx('自動建議合適嘅枱', 'Suggest a suitable table')}
               >
                 🎯
               </button>
@@ -2143,7 +2149,7 @@ function GuestPanel({
       {/* assigned list (only when toggled off) */}
       {!showOnlyUnassigned && assignments.length > 0 && (
         <div style={{ marginTop: 12, borderTop: '1px dashed #E2E8F0', paddingTop: 8 }}>
-          <p style={{ fontSize: 11, color: '#64748B', margin: 0 }}>已分配 ({assignments.length})</p>
+          <p style={{ fontSize: 11, color: '#64748B', margin: 0 }}>{tx('已分配', 'Assigned')} ({assignments.length})</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
             {assignments.map((a) => {
               const g = guestsById[a.guestId];
@@ -2166,7 +2172,7 @@ function GuestPanel({
                   <button
                     type="button"
                     onClick={() => onUnassign(a.guestId)}
-                    aria-label={`取消分配 ${g?.name || a.guestId}`}
+                    aria-label={tx(`取消分配 ${g?.name || a.guestId}`, `Unassign ${g?.name || a.guestId}`)}
                     style={{
                       marginLeft: 4,
                       border: 'none',
