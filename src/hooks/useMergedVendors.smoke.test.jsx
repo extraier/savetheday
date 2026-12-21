@@ -79,11 +79,12 @@ describe('useMergedVendors', () => {
     expect(src).toMatch(/\.filter\(Boolean\)/);
   });
 
-  it('merges with DEFAULT_VENDORS via mergeVendors helper', () => {
+  it('goes through mergeVendors without the demo vendors', () => {
     // Must use the pure helper, not an inline spread or custom
-    // dedup — otherwise the pure tests in vendorPure.test.ts
-    // don't actually cover the App.jsx code path.
-    expect(src).toMatch(/mergeVendors\s*\(\s*live\s*,\s*DEFAULT_VENDORS\s*\)/);
+    // dedup. Since 2026-12-21 the demo DEFAULT_VENDORS are not
+    // shown to couples, so the static list is empty.
+    expect(src).toMatch(/mergeVendors\s*\(\s*live\s*,\s*\[\]\s*\)/);
+    expect(src).not.toMatch(/DEFAULT_VENDORS/);
   });
 
   it('returns { vendors, loading, error }', () => {
@@ -106,11 +107,10 @@ describe('useMergedVendors', () => {
 
   it('imports from the correct relative paths', () => {
     // Pin import paths so a future move keeps the wiring
-    // honest. firebase, useFirestoreCollection, vendorPure,
-    // and config must all be imported.
+    // honest. firebase, useFirestoreCollection and vendorPure
+    // must all be imported.
     expect(src).toMatch(/from\s+['"]\.\.\/lib\/firebase['"]/);
     expect(src).toMatch(/from\s+['"]\.\/useFirestoreCollection['"]/);
     expect(src).toMatch(/from\s+['"]\.\.\/lib\/vendorPure['"]/);
-    expect(src).toMatch(/from\s+['"]\.\.\/lib\/config['"]/);
   });
 });

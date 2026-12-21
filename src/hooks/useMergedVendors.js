@@ -1,5 +1,5 @@
 // useMergedVendors — combines the live /vendors Firestore
-// subscription with the hardcoded DEFAULT_VENDORS fallback
+// subscription (the old hard-coded demo-vendor fallback was removed 2026-12-21)
 // into a single `vendors` array for the discover / catalog UI.
 //
 // Replaces the inline useEffect(onSnapshot) + filter +
@@ -21,7 +21,6 @@ import { collection } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useFirestoreCollection } from './useFirestoreCollection';
 import { normalizeLiveVendor, mergeVendors } from '../lib/vendorPure';
-import { DEFAULT_VENDORS } from '../lib/config';
 
 export function useMergedVendors() {
   const { data: liveDocs, loading, error } = useFirestoreCollection(
@@ -48,7 +47,10 @@ export function useMergedVendors() {
     // every property consumers actually read. The string /
     // number id divergence is intentional — see vendorPure.ts
     // "deliberately NOT importing the strict Vendor type".
-    return mergeVendors(live, DEFAULT_VENDORS);
+    // 2026-12-21 — the 4 hard-coded demo vendors in config.ts are
+    // no longer mixed in: couples could mistake them for real merchants,
+    // and old-category tasks matched only them in smart match.
+    return mergeVendors(live, []);
   }, [liveDocs]);
   return { vendors, loading, error };
 }

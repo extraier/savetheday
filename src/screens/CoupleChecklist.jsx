@@ -332,7 +332,8 @@ function VendorStatusChip({ status, note }) {
     </span>
   );
 }
-import { budgetFitTier, budgetDistance, formatVendorPrice, formatMoney, parseFormattedNumber } from '../lib/format';
+import { matchVendorsForTask } from '../lib/smartMatch';
+import { formatVendorPrice, formatMoney, parseFormattedNumber } from '../lib/format';
 
 export function CoupleChecklist({
   tasks,
@@ -406,54 +407,11 @@ export function CoupleChecklist({
     return t?.estimatedCost ? Number(t.estimatedCost) : null;
   }, [tasks, activeCategory]);
 
-  const filteredVendors = useMemo(() => {
-    if (!activeCategory) return [];
-    // 2026-07-18 — Subcategory-aware smart-match. Tasks may store
-    // category as either a bare top-level key (e.g. 'photo_video')
-    // OR a 'top.sub' namespace ('photo_video.photographer'). When a
-    // subcategory is in scope we narrow to vendors whose category
-    // matches the top AND whose subcategory matches the sub. When
-    // there's no sub (or the key didn't split) we keep the legacy
-    // top-only filter, which is the documented v1 behaviour.
-    let matched;
-    const dotIdx = activeCategory.indexOf('.');
-    if (dotIdx > 0) {
-      const top = activeCategory.slice(0, dotIdx);
-      const sub = activeCategory.slice(dotIdx + 1);
-      matched = vendors.filter(
-        (v) => v.category === top && v.subcategory === sub,
-      );
-    } else {
-      matched = vendors.filter((v) => v.category === activeCategory);
-    }
-
-    // Smart match is part of Pro; 基本版 merchants stay in the directory.
-    matched = matched.filter((v) => v.planTier !== 'free');
-
-    // Stable per-vendor helpers so the comparator stays readable.
-    const venueMatchScore = (v) =>
-      activeVenue && v.tags.some((tag) => activeVenue.includes(tag) || tag.includes(activeVenue))
-        ? 1
-        : 0;
-
-    matched.sort((a, b) => {
-      // 1. Budget fit (when task has a budget). Lower tier = better fit.
-      if (activeTaskBudget) {
-        const tierDiff = budgetFitTier(a, activeTaskBudget) - budgetFitTier(b, activeTaskBudget);
-        if (tierDiff !== 0) return tierDiff;
-        // Within the same tier, push the vendor whose midpoint is closest
-        // to the budget to the top.
-        const distDiff = budgetDistance(a, activeTaskBudget) - budgetDistance(b, activeTaskBudget);
-        if (distDiff !== 0) return distDiff;
-      }
-      // 2. Venue match (Ritz / 伯大尼 / etc.).
-      const venueDiff = venueMatchScore(b) - venueMatchScore(a);
-      if (venueDiff !== 0) return venueDiff;
-      // 3. Rating as final tiebreaker.
-      return (b.rating || 0) - (a.rating || 0);
-    });
-    return matched;
-  }, [activeCategory, activeVenue, activeTaskBudget, vendors]);
+  // Ranking rules live in lib/smartMatch (unit-tested): sub-service
+  // aware, maps old task categories, then budget → venue → rating.
+  const filteredVendors = useMemo(
+    () => matchVendorsForTask(vendors, activeCategory, activeVenue, activeTaskBudget),
+  [activeCategory, activeVenue, activeTaskBudget, vendors]);
 
   // 2026-07-21 — track when a not-onboarded vendor's "索取報價"
   // button is tapped. We open the email-request modal so the couple
@@ -810,7 +768,7 @@ export function CoupleChecklist({
               activeCategory={activeCategory}
               activeVenue={activeVenue}
               vendors={filteredVendors}
-              onViewProfile={() => {}}
+              onViewProfile={(v) => onSelectVendor?.(v)}
               onGoJobBoard={onGoJobBoard}
               onOpenChat={onOpenChat}
               onVendorNotOnboarded={(vendor) => setNotOnboardedVendor(vendor)}
@@ -1037,7 +995,7 @@ function TaskRow({
               e.stopPropagation();
               onSelect && onSelect();
             }}
-            title={tx('AI 為你智能配對合適商戶', 'AI matches suitable vendors for you')}
+            title={tx('為你智能配對合適商戶', 'Smart-match suitable vendors for you')}
             aria-label={tx('智能配對推薦', 'Smart vendor match')}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               isActive
@@ -1671,7 +1629,7 @@ function EmptyMatch({ onGoDiscover }) {
       </div>
       <h3 className="text-xl font-bold text-slate-800 mb-3">{tx('尋找完美商戶靈感？', 'Looking for vendor ideas?')}</h3>
       <p className="text-slate-500 mb-6 text-sm leading-relaxed max-w-sm">
-        {tx('點擊左側未完成任務，AI 會為你配對合適商戶；或直接進入「商戶指南」瀏覽作品集！', 'Tap an open task on the left and AI will match vendors, or browse portfolios in Vendors.')}
+        {tx('點擊左側未完成任務，智能配對會為你搵合適商戶；或直接進入「商戶指南」瀏覽作品集！', 'Tap an open task on the left to smart-match vendors, or browse portfolios in Vendors.')}
       </p>
       <button
         onClick={onGoDiscover}
