@@ -1,7 +1,7 @@
 # Save The Day (香港婚禮 SaaS)
 
-[![CI](https://github.com/extraier/vitejs-vite-tbbhdylu/actions/workflows/ci.yml/badge.svg)](https://github.com/extraier/vitejs-vite-tbbhdylu/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/extraier/vitejs-vite-tbbhdylu/actions/workflows/codeql.yml/badge.svg)](https://github.com/extraier/vitejs-vite-tbbhdylu/actions/workflows/codeql.yml)
+[![CI](https://github.com/extraier/savetheday/actions/workflows/ci.yml/badge.svg)](https://github.com/extraier/savetheday/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/extraier/savetheday/actions/workflows/codeql.yml/badge.svg)](https://github.com/extraier/savetheday/actions/workflows/codeql.yml)
 
 A wedding planning web app for Hong Kong + Taiwan couples — guest list, photo drops, vendor directory, QR-code check-in, real-time reception coordination.
 

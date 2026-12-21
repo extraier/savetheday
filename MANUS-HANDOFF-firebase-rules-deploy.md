@@ -9,7 +9,7 @@
 
 ## TL;DR
 
-- A `firestore.rules` change is committed and pushed to `main` on `extraier/vitejs-vite-tbbhdylu`. Commit `3d5f812`. **Rules are NOT yet deployed to production**.
+- A `firestore.rules` change is committed and pushed to `main` on `extraier/savetheday`. Commit `3d5f812`. **Rules are NOT yet deployed to production**.
 - It's a CSP-admin-screen fix: the admin panel's "CSP Reports" view returned `PERMISSION_DENIED` because the existing rule matched the wrong data path.
 - Hermes cannot run `firebase deploy` from this session because there is no usable auth on this machine (no SA JSON key, no Firebase login, no gcloud SDK).
 - Your job: (a) eyeball the rule change, (b) tell us whether the deploy should happen, and (c) if yes — actually run the deploy OR point Hermes at a working auth path so it can finish the deploy itself.
