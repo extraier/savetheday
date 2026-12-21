@@ -10,7 +10,7 @@
  *   getPhotoRetention        — couple reads the status for the banner.
  *   extendPhotoRetention     — couple uses the one free extension.
  *
- * Safety: PHOTO_RETENTION_MODE (env, functions/.env) defaults to 'report'. In report mode
+ * Safety: PHOTO_RETENTION_MODE (env, functions/.env.savetheday-2377a) defaults to 'report'. In report mode
  * nothing is emailed, written or deleted; the admin gets a Telegram
  * summary of what live mode would do. Set it to 'live' only after
  * the admin has checked the reports.
@@ -58,8 +58,9 @@ const APP_BASE_URL = defineSecret('APP_BASE_URL');
 const HMAC_KEY = defineSecret('HMAC_KEY');
 // Plain env var, not a deploy param: a param with no value in
 // functions/.env makes the non-interactive CI deploy fail for ALL
-// functions. Going live = commit PHOTO_RETENTION_MODE=live to
-// functions/.env in a PR the admin merges.
+// functions. The value lives in functions/.env.savetheday-2377a
+// (committed; functions/.env itself is gitignored). Set to live by
+// the admin on 2026-12-21.
 const retentionMode = () => (process.env.PHOTO_RETENTION_MODE || 'report').trim();
 
 const eventRef = (ownerUid: string, eventId: string) =>
