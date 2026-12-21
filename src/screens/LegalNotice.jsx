@@ -1,5 +1,5 @@
 import { legalNoticeTitle } from '../lib/legalNotice';
-import { readUiLang, writeUiLang } from '../lib/uiLang';
+import { readUiLang, setUiLang } from '../lib/uiLang';
 import { lazy, Suspense, useState } from 'react';
 
 // The text is loaded on demand to keep it out of the landing page's first load.
@@ -15,7 +15,7 @@ export function LegalNotice({ page }) {
   const title = legalNoticeTitle(page) || { zh: '說明', en: 'Notice' };
   const [lang, setLang] = useState(readUiLang);
   const choose = (next) => {
-    writeUiLang(next);
+    setUiLang(next);
     setLang(next);
   };
 

@@ -1,12 +1,14 @@
 import { Camera, Crown } from 'lucide-react';
-import { tabsForRole } from '../lib/tabs';
+import { tabLabel, tabsForRole } from '../lib/tabs';
+import { useUiLang } from '../lib/uiLang';
 
 export function TabNav({ userRole, currentView, isPremium, helperPerms, onNavigate }) {
   // Note: isAdmin is intentionally NOT a TabNav input. Admin tabs are
   // surfaced in the role-switcher pill row (RoleSimulator.jsx), not here.
-  const tabs = tabsForRole(userRole, helperPerms, false);
+  const { lang, t } = useUiLang();
+  const tabs = tabsForRole(userRole, helperPerms, false).map(([v, l]) => [v, tabLabel(l, lang)]);
   return (
-    <div className="flex flex-wrap lg:flex-nowrap lg:overflow-x-auto gap-x-1" role="tablist" aria-label="婚禮專案">
+    <div className="flex flex-wrap lg:flex-nowrap lg:overflow-x-auto gap-x-1" role="tablist" aria-label={t('婚禮專案', 'Wedding project')}>
       {tabs.map(([view, label]) => {
         // Owner uses rose palette, reception/helper uses indigo, vendor uses emerald
         const color = userRole === 'owner' ? 'rose' : userRole === 'vendor' ? 'emerald' : 'indigo';

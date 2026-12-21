@@ -20,10 +20,11 @@
 // compact on small screens.
 
 import { useEffect, useRef, useState } from 'react';
-import { User, LogOut, Crown, ChevronDown } from 'lucide-react';
+import { User, LogOut, Crown, ChevronDown, Languages } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useUserProfile } from '../hooks/useUserProfile';
 import { isAndroidApp } from '../lib/nativeShell';
+import { useUiLang } from '../lib/uiLang';
 // 2026-12-11 — Google Play: no upgrade / payment prompts inside the Android app.
 
 const AVATAR_PALETTE = [
@@ -56,6 +57,7 @@ function getInitial(displayName, email) {
 }
 
 export function UserMenu({ user, onOpenProfile, onUpgrade }) {
+  const { lang, setLang, t } = useUiLang();
   const { logout } = useAuth();
   const { tier, loading } = useUserProfile(user);
   const [open, setOpen] = useState(false);
@@ -84,7 +86,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
 
   const handleLogout = () => {
     setOpen(false);
-    if (window.confirm('確定要登出？登出後你仍可再次登入。')) {
+    if (window.confirm(t('確定要登出？登出後你仍可再次登入。', 'Log out? You can sign in again any time.'))) {
       logout();
     }
   };
@@ -108,8 +110,8 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="用戶選單"
-        title={user.email || '用戶選單'}
+        aria-label={t('用戶選單', 'Account menu')}
+        title={user.email || t('用戶選單', 'Account menu')}
         data-testid="user-menu-trigger"
         className={`flex items-center gap-1.5 rounded-full border transition-all ${
           open
@@ -132,7 +134,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
       {open && (
         <div
           role="menu"
-          aria-label="用戶選單"
+          aria-label={t('用戶選單', 'Account menu')}
           data-testid="user-menu-panel"
           className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
         >
@@ -146,7 +148,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-slate-800 truncate">
-                  {user.displayName || user.email?.split('@')[0] || '用戶'}
+                  {user.displayName || user.email?.split('@')[0] || t('用戶', 'User')}
                 </p>
                 <p className="text-xs text-slate-500 truncate">
                   {user.email}
@@ -159,7 +161,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
               ) : tier === 'premium' ? (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                   <Crown className="w-3 h-3" />
-                  👑 Premium 會員
+                  {t('👑 Premium 會員', '👑 Premium member')}
                 </span>
               ) : isAndroidApp() ? null : (
                 <button
@@ -167,7 +169,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
                   onClick={onUpgrade}
                   className="text-xs font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-full border border-rose-200 transition-colors"
                 >
-                  升級為 Premium · HK$99
+                  {t('升級為 Premium', 'Upgrade to Premium')} · HK$99
                 </button>
               )}
             </div>
@@ -182,7 +184,7 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-100 transition-colors"
             >
               <User className="w-4 h-4 text-slate-500" />
-              我的資料
+              {t('我的資料', 'My profile')}
             </button>
             <button
               type="button"
@@ -191,8 +193,33 @@ export function UserMenu({ user, onOpenProfile, onUpgrade }) {
               className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold text-rose-600 hover:bg-rose-50 transition-colors"
             >
               <LogOut className="w-4 h-4" />
-              登出
+              {t('登出', 'Log out')}
             </button>
+            <div
+              className="flex items-center justify-between gap-2 px-3 py-2 mt-1 border-t border-slate-100"
+              data-testid="user-menu-lang"
+            >
+              <span className="flex items-center gap-2.5 text-sm font-bold text-slate-700">
+                <Languages className="w-4 h-4 text-slate-500" />
+                {t('語言', 'Language')}
+              </span>
+              <div className="flex rounded-full bg-slate-100 p-0.5" role="group" aria-label={t('語言', 'Language')}>
+                {[['zh', '中文'], ['en', 'English']].map(([code, name]) => (
+                  <button
+                    key={code}
+                    type="button"
+                    lang={code === 'en' ? 'en' : 'zh-Hant-HK'}
+                    aria-pressed={lang === code}
+                    onClick={() => setLang(code)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold transition-colors ${
+                      lang === code ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}

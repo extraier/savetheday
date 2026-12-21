@@ -1,7 +1,7 @@
 import { markCoupleSignup, clearCoupleSignup } from '../lib/helperEntry';
 import { useState, useEffect } from 'react';
 import { evaluatePassword, PASSWORD_RULES } from '../lib/passwordValidation';
-import { readUiLang, writeUiLang } from '../lib/uiLang';
+import { readUiLang, setUiLang } from '../lib/uiLang';
 import { authErrorMessage, withAuthTimeout } from '../lib/authErrorMessage';
 import {
   Heart,
@@ -139,7 +139,7 @@ export function LoginScreen({ onGoogleLogin, onEmailLogin, onEmailRegister, onPa
   const [lang, setLang] = useState(readUiLang); // 'zh' | 'en'
   const t = STRINGS[lang];
   const chooseLang = (next) => {
-    writeUiLang(next);
+    setUiLang(next);
     setLang(next);
   };
 
