@@ -7,6 +7,7 @@
 // VendorModal (which writes to the same collection). Vendors who
 // haven't been contacted yet see a friendly empty state.
 
+import { useUiLang } from '../lib/uiLang';
 import { useEffect, useState } from 'react';
 import { Inbox, MessageSquare, ArrowRight, User } from 'lucide-react';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
@@ -14,21 +15,22 @@ import { db, appId } from '../lib/firebase';
 
 const COL = `artifacts/${appId}/vendorInquiries`;
 
-function relTime(ms) {
+function relTime(ms, tx = (zh) => zh) {
   if (!ms) return '';
   const diff = Date.now() - ms;
   const s = Math.floor(diff / 1000);
-  if (s < 60) return s + ' 秒前';
+  if (s < 60) return tx(s + ' 秒前', s + ' s ago');
   const m = Math.floor(s / 60);
-  if (m < 60) return m + ' 分鐘前';
+  if (m < 60) return tx(m + ' 分鐘前', m + ' min ago');
   const h = Math.floor(m / 60);
-  if (h < 24) return h + ' 小時前';
+  if (h < 24) return tx(h + ' 小時前', h + ' h ago');
   const dd = Math.floor(h / 24);
-  if (dd < 30) return dd + ' 日前';
-  return Math.floor(dd / 30) + ' 個月前';
+  if (dd < 30) return tx(dd + ' 日前', dd + ' days ago');
+  return tx(Math.floor(dd / 30) + ' 個月前', Math.floor(dd / 30) + ' months ago');
 }
 
 export function VendorInquiriesPanel({ user, onOpenInquiry }) {
+  const { t: tx } = useUiLang();
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -67,9 +69,9 @@ export function VendorInquiriesPanel({ user, onOpenInquiry }) {
             )}
           </span>
           <span>
-            <span className="font-black text-slate-800">客戶查詢收件箱</span>
+            <span className="font-black text-slate-800">{tx('客戶查詢收件箱', 'Client enquiries')}</span>
             <span className="text-xs text-slate-500 ml-2">
-              客人透過你嘅專頁直接傳嚟嘅訊息
+              {tx('客人透過你嘅專頁直接傳嚟嘅訊息', 'Messages couples sent from your page')}
             </span>
           </span>
         </div>
@@ -85,20 +87,20 @@ export function VendorInquiriesPanel({ user, onOpenInquiry }) {
             }}
             className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1"
           >
-            開啟收件箱
+            {tx('開啟收件箱', 'Open inbox')}
             <ArrowRight className="w-3 h-3" />
           </button>
         )}
       </div>
 
       {loading ? (
-        <div className="py-6 text-center text-sm text-slate-400">載入中...</div>
+        <div className="py-6 text-center text-sm text-slate-400">{tx('載入中...', 'Loading...')}</div>
       ) : inquiries.length === 0 ? (
         <div className="py-8 text-center">
           <MessageSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <p className="text-sm text-slate-500 mb-1">未有客戶查詢</p>
+          <p className="text-sm text-slate-500 mb-1">{tx('未有客戶查詢', 'No enquiries yet')}</p>
           <p className="text-xs text-slate-400 max-w-xs mx-auto">
-            完成啟動後，當有客人透過你嘅專頁傳訊息，你就會喺度見到。
+            {tx('完成啟動後，當有客人透過你嘅專頁傳訊息，你就會喺度見到。', 'Once you are activated, messages couples send from your page show here.')}
           </p>
         </div>
       ) : (
@@ -126,10 +128,10 @@ export function VendorInquiriesPanel({ user, onOpenInquiry }) {
                           isUnread ? 'font-black text-slate-900' : 'font-bold text-slate-700'
                         }`}
                       >
-                        {inq.coupleName || '客人'}
+                        {inq.coupleName || tx('客人', 'Client')}
                       </p>
                       <p className="text-xs text-slate-400 flex-shrink-0">
-                        {relTime(inq.lastMessageAt || inq.createdAt)}
+                        {relTime(inq.lastMessageAt || inq.createdAt, tx)}
                       </p>
                     </div>
                     <p
@@ -137,7 +139,7 @@ export function VendorInquiriesPanel({ user, onOpenInquiry }) {
                         isUnread ? 'text-slate-700 font-bold' : 'text-slate-500'
                       }`}
                     >
-                      {inq.lastMessagePreview || '(無訊息)'}
+                      {inq.lastMessagePreview || tx('(無訊息)', '(No message)')}
                     </p>
                   </div>
                   {isUnread && (
@@ -156,7 +158,7 @@ export function VendorInquiriesPanel({ user, onOpenInquiry }) {
                 onClick={() => onOpenInquiry ? onOpenInquiry(inquiries[0]) : undefined}
                 className="text-xs text-slate-500 hover:text-slate-700 font-bold"
               >
-                + 另外 {inquiries.length - 4} 個查詢
+                + {tx(`另外 ${inquiries.length - 4} 個查詢`, `${inquiries.length - 4} more enquiries`)}
               </button>
             </li>
           )}

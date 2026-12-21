@@ -35,13 +35,13 @@ import {
   formatMoney,
   parseFormattedNumber,
 } from '../lib/format';
-import { VENDOR_CATEGORIES, getVendorCategoryLabel, vendorTradeCategoryEntries } from '../lib/config';
+import { VENDOR_CATEGORIES, categoryLabelFor, getVendorCategoryLabel, vendorTradeCategoryEntries } from '../lib/config';
 import { PortfolioEditor } from '../components/PortfolioEditor';
 
 const MAX_TAGS = 10;
 
 export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
-  const { t: tx } = useUiLang();
+  const { t: tx, lang } = useUiLang();
   // Local form state. Initialised from the live vendor doc, then
   // mutated freely without re-fetching.
   const [name, setName] = useState(vendor?.name || '');
@@ -263,7 +263,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                           }`}
                         >
                           <span className="text-lg leading-none">{top.icon}</span>
-                          <span className="flex-1">{top.label}</span>
+                          <span className="flex-1">{categoryLabelFor(top.label, lang)}</span>
                         </button>
                       );
                     })}
@@ -293,7 +293,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                                 : 'border-transparent hover:bg-slate-50 text-slate-700'
                             }`}
                           >
-                            {subLabel}
+                            {categoryLabelFor(subLabel, lang)}
                           </button>
                         );
                       })
@@ -302,7 +302,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
                 </div>
                 {category && subcategory && (
                   <div className="mt-2 text-xs text-slate-600 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
-                    ✓ {tx('已選擇：', 'Selected: ')}<strong>{getVendorCategoryLabel(category, subcategory)}</strong>
+                    ✓ {tx('已選擇：', 'Selected: ')}<strong>{categoryLabelFor(getVendorCategoryLabel(category, subcategory), lang)}</strong>
                   </div>
                 )}
               </div>

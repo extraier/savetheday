@@ -21,6 +21,8 @@ import { VendorPlanCard } from './VendorPlanCard';
 import { VendorPlanModal, VendorPlanSwitch } from './VendorPlanAdmin';
 import { normalizeLiveVendor } from '../lib/vendorPure';
 import { portfolioLimit } from '../lib/vendorPlan';
+import { setUiLang } from '../lib/uiLang';
+import { categoryLabelFor } from '../lib/config';
 
 const DAY = 24 * 60 * 60 * 1000;
 const vendor = { vendorUid: 'v1', name: '測試商戶', planTier: 'pro' };
@@ -53,6 +55,27 @@ describe('merchant plan card', () => {
     expect(screen.getByText('每月 HK$88，或每年 HK$845')).toBeTruthy();
     expect(screen.getByText('每月 HK$388，或每年 HK$3,725')).toBeTruthy();
     expect(await screen.findByText('1234567')).toBeTruthy();
+  });
+
+  it('shows the same prices in English', async () => {
+    trial();
+    act(() => setUiLang('en'));
+    try {
+      render(<VendorPlanCard vendor={vendor} />);
+      expect(screen.getByText(/10 days left/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'See plans and how to pay' }));
+      expect(screen.getByText('HK$88 a month, or HK$845 a year')).toBeTruthy();
+      expect(screen.getByText('HK$388 a month, or HK$3,725 a year')).toBeTruthy();
+      expect(await screen.findByText('1234567')).toBeTruthy();
+    } finally {
+      act(() => setUiLang('zh'));
+    }
+  });
+
+  it('translates category labels only in English', () => {
+    expect(categoryLabelFor('攝影攝錄 · 婚禮攝影師', 'en')).toBe('Photo & video · Wedding photographer');
+    expect(categoryLabelFor('攝影攝錄 · 婚禮攝影師', 'zh')).toBe('攝影攝錄 · 婚禮攝影師');
+    expect(categoryLabelFor('舊分類', 'en')).toBe('舊分類');
   });
 
   it('explains an open trial, and the free quotes left', () => {

@@ -186,6 +186,69 @@ export const VENDOR_CATEGORIES: Record<string, {
 // Lookup helpers — use these everywhere instead of indexing the raw
 // object. They handle missing keys (returns Chinese label or raw key)
 // and missing subcategory (returns just the parent label).
+// English names for the vendor category labels above, keyed by the
+// Chinese label (stored values stay the keys). Used by the UI language
+// switch only.
+export const VENDOR_CATEGORY_EN: Record<string, string> = {
+  "婚宴場地": "Wedding venues",
+  "酒店宴會廳": "Hotel ballroom",
+  "特色場地 (工廈/戶外)": "Unique venue (loft / outdoor)",
+  "教堂 / 登記處": "Church / marriage registry",
+  "遊艇 / 海上婚禮": "Yacht / on-the-water wedding",
+  "統籌服務": "Planning",
+  "婚禮統籌師": "Wedding planner",
+  "人員服務": "Staff",
+  "婚禮司儀 (MC)": "Wedding MC",
+  "大妗姐": "Dai kam je (bridal attendant)",
+  "證婚監禮人": "Civil celebrant",
+  "攝影攝錄": "Photo & video",
+  "婚禮攝影師": "Wedding photographer",
+  "婚禮攝錄師": "Wedding videographer",
+  "Pre-wedding 攝影": "Pre-wedding photography",
+  "即影即有攝影 (Booth)": "Photo booth",
+  "造型服務": "Styling",
+  "新娘化妝師": "Bridal makeup artist",
+  "新郎造型": "Groom styling",
+  "裙褂婚紗晚裝禮服 (購買)": "Kwan kwa, gowns & dresses (buy)",
+  "裙褂婚紗晚裝禮服 (租借)": "Kwan kwa, gowns & dresses (rent)",
+  "西裝訂製/租借": "Suits (tailored / rental)",
+  "佈置花藝": "Decor & flowers",
+  "婚禮花藝佈置": "Wedding florals",
+  "場地佈置設計": "Venue decor design",
+  "新娘花球": "Bridal bouquet",
+  "餐飲": "Food & drink",
+  "婚宴酒席 (per table)": "Banquet (per table)",
+  "婚禮蛋糕": "Wedding cake",
+  "到會服務 (Catering)": "Catering",
+  "酒水/飲品": "Drinks",
+  "音樂娛樂": "Music & entertainment",
+  "婚禮樂隊/樂手": "Band / musicians",
+  "DJ 服務": "DJ",
+  "音響燈光設備": "Sound & lighting",
+  "印刷設計": "Print & design",
+  "喜帖設計及印刷": "Invitation design & printing",
+  "桌卡/場地指示牌": "Table cards / venue signs",
+  "婚禮小禮物 (Favour)": "Wedding favours",
+  "傳統禮儀": "Traditional customs",
+  "過大禮物資": "Betrothal gift items",
+  "安床儀式": "Bed-setting ceremony",
+  "上頭儀式物資": "Hair-combing ceremony items",
+  "交通": "Transport",
+  "婚禮花車": "Wedding car",
+  "賓客接駁巴士": "Guest shuttle bus",
+  "蜜月旅行": "Honeymoon",
+  "蜜月旅遊套票": "Honeymoon packages",
+  "酒店住宿": "Hotel stay",
+  "雜項": "Other",
+  "預備金 (10%)": "Contingency (10%)"
+};
+
+// Translate a label from getVendorCategoryLabel ("A · B") for the UI.
+export function categoryLabelFor(label: string, lang: string): string {
+  if (lang !== 'en' || !label) return label;
+  return label.split(' · ').map((part) => VENDOR_CATEGORY_EN[part] || part).join(' · ');
+}
+
 export function getVendorCategoryLabel(category: string, subcategory?: string): string {
   const top = VENDOR_CATEGORIES[category];
   if (!top) {
