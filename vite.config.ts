@@ -23,7 +23,7 @@ export default defineConfig(({ command }) => ({
       gzipSize: true,
       brotliSize: true,
       projectRoot: process.cwd(),
-      title: 'vitejs-vite-tbbhdylu bundle analysis',
+      title: 'savetheday bundle analysis',
     }),
   ].filter(Boolean),
   build: {
