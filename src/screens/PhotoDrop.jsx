@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { useState, useMemo, useEffect } from 'react';
 import {
   Camera,
@@ -52,14 +53,15 @@ export function PhotoDrop({
   onSetMessageHidden, // (guestId, hidden) => Promise<void>
   venue = null,       // { ownerUid, eventId, token }
 }) {
+  const { t: tx } = useUiLang();
   const [tab, setTab] = useState('photos');
   const messageCount = useMemo(() => messagesOf(guests).length, [guests]);
   const togglePhotoHidden = async (photo) => {
     try {
       await onUpdatePhoto(photo.id, { hidden: !photo.hidden });
-      onShowToast?.(photo.hidden ? '已重新顯示' : '已隱藏，大螢幕唔會再出');
+      onShowToast?.(photo.hidden ? tx('已重新顯示', 'Shown again') : tx('已隱藏，大螢幕唔會再出', 'Hidden; it will not show on the big screen'));
     } catch {
-      onShowToast?.('❌ 未能更新，請再試');
+      onShowToast?.(tx('❌ 未能更新，請再試', '❌ Could not update, please try again'));
     }
   };
   // 2026-08-19 — Manus P1.4.a: the entitlement-derived
@@ -113,9 +115,9 @@ export function PhotoDrop({
       await onUpdatePhoto(expandedPhoto.id, { caption: editingCaption.trim() });
       // Optimistically reflect in the modal so the user sees the save immediately
       setExpandedPhoto({ ...expandedPhoto, caption: editingCaption.trim() });
-      onShowToast?.('✅ 留言已儲存');
+      onShowToast?.(tx('✅ 留言已儲存', '✅ Caption saved'));
     } catch (err) {
-      onShowToast?.(`❌ 儲存失敗：${err.message || '未知錯誤'}`);
+      onShowToast?.(tx(`❌ 儲存失敗：${err.message || '未知錯誤'}`, `❌ Save failed: ${err.message || 'unknown error'}`));
     } finally {
       setIsSavingCaption(false);
     }
@@ -123,7 +125,7 @@ export function PhotoDrop({
 
   const handleToggleReaction = async (photo) => {
     if (!currentUserUid) {
-      onShowToast?.('請先登入才能點 ❤️');
+      onShowToast?.(tx('請先登入才能點 ❤️', 'Please sign in to tap ❤️'));
       return;
     }
     const current = photo.reactions || {};
@@ -143,19 +145,19 @@ export function PhotoDrop({
         // No modal open — nothing to update locally, Firestore listener will repaint
       }
     } catch (err) {
-      onShowToast?.(`❌ 點讚失敗：${err.message || '未知錯誤'}`);
+      onShowToast?.(tx(`❌ 點讚失敗：${err.message || '未知錯誤'}`, `❌ Like failed: ${err.message || 'unknown error'}`));
     }
   };
 
   const handleDelete = async () => {
     if (!expandedPhoto) return;
-    if (!window.confirm('確定刪除呢張相片？此操作無法復原。')) return;
+    if (!window.confirm(tx('確定刪除呢張相片？此操作無法復原。', 'Delete this photo? This cannot be undone.'))) return;
     try {
       await onDeletePhoto(expandedPhoto.id);
-      onShowToast?.('🗑️ 相片已刪除');
+      onShowToast?.(tx('🗑️ 相片已刪除', '🗑️ Photo deleted'));
       closePhoto();
     } catch (err) {
-      onShowToast?.(`❌ 刪除失敗：${err.message || '未知錯誤'}`);
+      onShowToast?.(tx(`❌ 刪除失敗：${err.message || '未知錯誤'}`, `❌ Delete failed: ${err.message || 'unknown error'}`));
     }
   };
 
@@ -165,10 +167,10 @@ export function PhotoDrop({
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
           <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <Camera className="w-7 h-7 text-rose-500" /> 互動相片牆 (Photo Drop)
+            <Camera className="w-7 h-7 text-rose-500" /> {tx('互動相片牆 (Photo Drop)', 'Photo wall (Photo Drop)')}
           </h2>
           <p className="text-slate-500 text-sm mt-1">
-            統一收集賓客相片。{isAndroidApp() ? '' : '升級 Premium 解鎖無限儲存空間。'}
+            {tx('統一收集賓客相片。', 'Collect all your guests\' photos in one place.')}{isAndroidApp() ? '' : tx('升級 Premium 解鎖無限儲存空間。', ' Upgrade to Premium for unlimited storage.')}
           </p>
         </div>
         <button
@@ -176,7 +178,7 @@ export function PhotoDrop({
           disabled={photos.length === 0}
           className="bg-rose-600 text-white font-bold px-6 py-2 rounded-xl hover:bg-rose-700 shadow-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <Monitor className="w-4 h-4" /> 播放 Live Slideshow
+          <Monitor className="w-4 h-4" /> {tx('播放 Live Slideshow', 'Play live slideshow')}
         </button>
       </div>
 
@@ -192,7 +194,7 @@ export function PhotoDrop({
         <div className="flex-grow w-full">
           <div className="flex justify-between items-end mb-2">
             <h3 className="font-bold text-slate-800 flex items-center gap-2">
-              雲端儲存空間{' '}
+              {tx('雲端儲存空間', 'Cloud storage')}{' '}
               {isPremium && (
                 <span className="bg-amber-400 text-white text-[10px] px-2 py-0.5 rounded-full">
                   PRO
@@ -232,7 +234,7 @@ export function PhotoDrop({
             onClick={onUpgrade}
             className="flex-shrink-0 bg-amber-400 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-amber-500 shadow-sm flex items-center gap-2"
           >
-            升級 Premium
+            {tx('升級 Premium', 'Upgrade to Premium')}
           </button>
         )}
       </div>
@@ -248,8 +250,8 @@ export function PhotoDrop({
         />
       )}
 
-      <div className="flex gap-2 mb-4" role="tablist" aria-label="相片牆">
-        {[['photos', `相片（${photos.length}）`], ['messages', `心意（${messageCount}）`]].map(([id, label]) => (
+      <div className="flex gap-2 mb-4" role="tablist" aria-label={tx('相片牆', 'Photo wall')}>
+        {[['photos', tx(`相片（${photos.length}）`, `Photos (${photos.length})`)], ['messages', tx(`心意（${messageCount}）`, `Messages (${messageCount})`)]].map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -275,18 +277,18 @@ export function PhotoDrop({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-6">
           <h3 className="font-bold text-slate-800 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-            已收集 {visiblePhotos.length}
+            {tx('已收集', 'Collected')} {visiblePhotos.length}
             {uploaderFilter !== 'all' && photos.length !== visiblePhotos.length
               ? ` / ${photos.length}`
               : ''}{' '}
-            張相片
+            {tx('張相片', 'photos')}
           </h3>
 
           {uploaders.length > 1 && (
             <div className="flex items-center gap-2 flex-wrap">
               <Filter className="w-4 h-4 text-slate-400 flex-shrink-0" />
               <Chip
-                label="全部"
+                label={tx('全部', 'All')}
                 count={photos.length}
                 active={uploaderFilter === 'all'}
                 onClick={() => setUploaderFilter('all')}
@@ -307,8 +309,8 @@ export function PhotoDrop({
         {visiblePhotos.length === 0 ? (
           <div className="text-center py-10 text-slate-400">
             {uploaderFilter === 'all'
-              ? '暫時未有賓客上載相片'
-              : `${uploaders.find((u) => u.id === uploaderFilter)?.name || ''} 暫時未上載相片`}
+              ? tx('暫時未有賓客上載相片', 'No guest photos yet')
+              : tx(`${uploaders.find((u) => u.id === uploaderFilter)?.name || ''} 暫時未上載相片`, `${uploaders.find((u) => u.id === uploaderFilter)?.name || ''} has not uploaded photos yet`)}
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -397,6 +399,7 @@ function PhotoCard({
   onToggleReaction,
   onToggleHidden,
 }) {
+  const { t: tx } = useUiLang();
   return (
     <div
       className={`aspect-square rounded-xl overflow-hidden relative group cursor-pointer shadow-sm bg-slate-100 ${photo.hidden ? 'ring-2 ring-slate-400' : ''}`}
@@ -414,7 +417,7 @@ function PhotoCard({
       />
 
       {photo.hidden && (
-        <span className="absolute top-2 left-2 bg-slate-800/85 text-white text-[11px] px-2 py-0.5 rounded-full">已隱藏</span>
+        <span className="absolute top-2 left-2 bg-slate-800/85 text-white text-[11px] px-2 py-0.5 rounded-full">{tx('已隱藏', 'Hidden')}</span>
       )}
       {onToggleHidden && (
         <button
@@ -424,8 +427,8 @@ function PhotoCard({
             onToggleHidden();
           }}
           className="absolute bottom-2 left-2 w-9 h-9 rounded-full flex items-center justify-center shadow-lg bg-white/90 text-slate-700 hover:bg-white"
-          aria-label={photo.hidden ? '顯示呢張相' : '隱藏呢張相'}
-          title={photo.hidden ? '顯示' : '隱藏（大螢幕唔會出）'}
+          aria-label={photo.hidden ? tx('顯示呢張相', 'Show this photo') : tx('隱藏呢張相', 'Hide this photo')}
+          title={photo.hidden ? tx('顯示', 'Show') : tx('隱藏（大螢幕唔會出）', 'Hide (not on the big screen)')}
         >
           {photo.hidden ? <EyeIcon className="w-4 h-4" /> : <EyeOffIcon className="w-4 h-4" />}
         </button>
@@ -469,8 +472,8 @@ function PhotoCard({
             ? 'bg-rose-500 text-white scale-110'
             : 'bg-white/90 text-slate-700 opacity-0 group-hover:opacity-100 hover:bg-rose-50'
         }`}
-        aria-label={userHasReacted ? '取消讚好' : '讚好'}
-        title={userHasReacted ? '取消讚好' : '讚好'}
+        aria-label={userHasReacted ? tx('取消讚好', 'Unlike') : tx('讚好', 'Like')}
+        title={userHasReacted ? tx('取消讚好', 'Unlike') : tx('讚好', 'Like')}
         disabled={!currentUserUid}
       >
         <Heart className={`w-4 h-4 ${userHasReacted ? 'fill-current' : ''}`} />
@@ -491,6 +494,7 @@ function ExpandedPhotoModal({
   onToggleReaction,
   onDelete,
 }) {
+  const { t: tx } = useUiLang();
   const reactionCount = photo.reactions ? Object.keys(photo.reactions).length : 0;
   const userHasReacted = currentUserUid && photo.reactions?.[currentUserUid];
 
@@ -527,7 +531,7 @@ function ExpandedPhotoModal({
           onClose();
         }}
         className="fixed top-4 right-4 z-[60] bg-black/60 hover:bg-black/80 text-white p-3 rounded-full backdrop-blur-sm shadow-lg transition-colors"
-        aria-label="關閉相片"
+        aria-label={tx('關閉相片', 'Close photo')}
       >
         <X className="w-6 h-6" />
       </button>
@@ -570,7 +574,7 @@ function ExpandedPhotoModal({
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
-              aria-label="關閉"
+              aria-label={tx('關閉', 'Close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -579,12 +583,12 @@ function ExpandedPhotoModal({
           {/* Caption editor */}
           <div className="p-4 border-b border-slate-200 flex-shrink-0">
             <label className="block text-xs font-bold text-slate-600 mb-2 flex items-center gap-1">
-              <MessageCircle className="w-3.5 h-3.5" /> 留言 / Caption
+              <MessageCircle className="w-3.5 h-3.5" /> {tx('留言 / Caption', 'Caption')}
             </label>
             <textarea
               value={editingCaption}
               onChange={(e) => onCaptionChange(e.target.value)}
-              placeholder={isOwner ? '新增一啲描述…' : '賓客可以加留言…'}
+              placeholder={isOwner ? tx('新增一啲描述…', 'Add a description…') : tx('賓客可以加留言…', 'Guests can add a caption…')}
               maxLength={500}
               rows={3}
               className="w-full text-sm border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-rose-400 resize-none"
@@ -599,7 +603,7 @@ function ExpandedPhotoModal({
                 disabled={isSavingCaption || editingCaption === (photo.caption || '')}
                 className="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-500 text-white hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSavingCaption ? '儲存中…' : '儲存'}
+                {isSavingCaption ? tx('儲存中…', 'Saving…') : tx('儲存', 'Save')}
               </button>
             </div>
           </div>
@@ -608,7 +612,7 @@ function ExpandedPhotoModal({
           <div className="p-4 border-b border-slate-200 flex-shrink-0">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-                <Heart className="w-3.5 h-3.5" /> 讚好
+                <Heart className="w-3.5 h-3.5" /> {tx('讚好', 'Likes')}
               </span>
               <span className="text-lg font-black text-rose-500">{reactionCount}</span>
             </div>
@@ -623,7 +627,7 @@ function ExpandedPhotoModal({
               } disabled:opacity-50 disabled:cursor-not-allowed`}
             >
               <Heart className={`w-4 h-4 ${userHasReacted ? 'fill-current' : ''}`} />
-              {userHasReacted ? '已讚好（再按取消）' : '讚好呢張相'}
+              {userHasReacted ? tx('已讚好（再按取消）', 'Liked (tap again to undo)') : tx('讚好呢張相', 'Like this photo')}
             </button>
           </div>
 
@@ -638,7 +642,7 @@ function ExpandedPhotoModal({
                 onClick={onDelete}
                 className="w-full text-sm font-bold text-red-600 hover:bg-red-50 py-2 rounded-lg flex items-center justify-center gap-2"
               >
-                <Trash2 className="w-4 h-4" /> 刪除呢張相
+                <Trash2 className="w-4 h-4" /> {tx('刪除呢張相', 'Delete this photo')}
               </button>
             </div>
           )}

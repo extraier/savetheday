@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { useState, useRef, useEffect } from 'react';
 import {
   QrCode,
@@ -57,17 +58,18 @@ import { callFirebaseFn } from '../lib/firebaseFn';
 
 const PROVIDERS = {
   payme: { label: 'PayMe', color: 'emerald', emoji: '💳' },
-  fps: { label: 'FPS (轉數快)', color: 'blue', emoji: '🏦' },
+  fps: { label: 'FPS (轉數快)', labelEn: 'FPS', color: 'blue', emoji: '🏦' },
   alipayhk: { label: 'AlipayHK', color: 'sky', emoji: '💙' },
   wechat: { label: 'WeChat Pay', color: 'green', emoji: '💚' },
-  octopus: { label: '八達通', color: 'purple', emoji: '🐙' },
-  other: { label: '其他', color: 'slate', emoji: '💰' },
+  octopus: { label: '八達通', labelEn: 'Octopus', color: 'purple', emoji: '🐙' },
+  other: { label: '其他', labelEn: 'Other', color: 'slate', emoji: '💰' },
 };
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
+  const { t: tx } = useUiLang();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
@@ -117,7 +119,7 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
           ownerUid,
           eventId,
         });
-        setError('無法載入電子人情設定。請重新整理頁面再試。');
+        setError(tx('無法載入電子人情設定。請重新整理頁面再試。', 'Could not load e-red packet settings. Please refresh and try again.'));
         setLoading(false);
       },
     );
@@ -126,19 +128,19 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
 
   async function handleAdd(file, provider, label, suggested, note) {
     if (!ownerUid || !eventId) {
-      setError('未登入或未選活動，無法儲存');
+      setError(tx('未登入或未選活動，無法儲存', 'Not signed in or no wedding selected; cannot save'));
       return;
     }
     if (!file) {
-      setError('請選擇 QR Code 圖片');
+      setError(tx('請選擇 QR Code 圖片', 'Please choose a QR code image'));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setError(`圖片不能超過 2 MB（你上傳的是 ${(file.size / 1024 / 1024).toFixed(1)} MB）`);
+      setError(tx(`圖片不能超過 2 MB（你上傳的是 ${(file.size / 1024 / 1024).toFixed(1)} MB）`, `Image must be under 2 MB (yours is ${(file.size / 1024 / 1024).toFixed(1)} MB)`));
       return;
     }
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setError('只支援 PNG / JPG / WEBP 格式');
+      setError(tx('只支援 PNG / JPG / WEBP 格式', 'Only PNG / JPG / WEBP are supported'));
       return;
     }
 
@@ -187,7 +189,7 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
       });
 
       console.log('[redPackets] CF upload OK:', cfResult?.data);
-      showToast?.('✅ 電子人情 QR Code 已上載');
+      showToast?.(tx('✅ 電子人情 QR Code 已上載', '✅ E-red packet QR code uploaded'));
     } catch (e) {
       console.error('[redPackets] upload FAILED:', {
         code: e?.code,
@@ -196,7 +198,7 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
         eventId,
         newId,
       });
-      setError('上載失敗：' + (e.message || '請稍後再試'));
+      setError(tx('上載失敗：', 'Upload failed: ') + (e.message || tx('請稍後再試', 'please try again later')));
     }
   }
 
@@ -216,17 +218,17 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
         id,
       );
       await setDoc(docRef, patch, { merge: true });
-      showToast?.('✅ 已更新');
+      showToast?.(tx('✅ 已更新', '✅ Updated'));
       setEditingId(null);
     } catch (e) {
       console.error('red-packet edit failed:', e);
-      setError('更新失敗：' + (e.message || '請稍後再試'));
+      setError(tx('更新失敗：', 'Update failed: ') + (e.message || tx('請稍後再試', 'please try again later')));
     }
   }
 
   async function handleDelete(item) {
     if (!item) return;
-    if (!window.confirm(`確定刪除「${item.label}」？`)) return;
+    if (!window.confirm(tx(`確定刪除「${item.label}」？`, `Delete "${item.label}"?`))) return;
     setError(null);
     try {
       // 2026-07-27 — Route delete through `deleteRedPacketV2` Cloud
@@ -239,10 +241,10 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
         eventId,
         qrId: item.id,
       });
-      showToast?.('🗑 已刪除');
+      showToast?.(tx('🗑 已刪除', '🗑 Deleted'));
     } catch (e) {
       console.error('red-packet delete failed:', e);
-      setError('刪除失敗：' + (e.message || '請稍後再試'));
+      setError(tx('刪除失敗：', 'Delete failed: ') + (e.message || tx('請稍後再試', 'please try again later')));
     }
   }
 
@@ -255,9 +257,9 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
               <QrCode className="w-7 h-7 text-rose-500" />
             </div>
             <div>
-              <h2 className="text-2xl font-black text-slate-800">🧧 電子人情</h2>
+              <h2 className="text-2xl font-black text-slate-800">🧧 {tx('電子人情', 'E-red packet')}</h2>
               <p className="text-sm text-slate-500 mt-1">
-                上載你的 PayMe / FPS / AlipayHK QR Code，賓客可於電子喜帖直接掃碼。
+                {tx('上載你的 PayMe / FPS / AlipayHK QR Code，賓客可於電子喜帖直接掃碼。', 'Upload your PayMe / FPS / AlipayHK QR code so guests can scan it from the e-invitation.')}
               </p>
             </div>
           </div>
@@ -265,7 +267,7 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
             <button
               onClick={onClose}
               className="p-2 text-slate-400 hover:text-slate-700 rounded-lg"
-              aria-label="關閉"
+              aria-label={tx('關閉', 'Close')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -281,10 +283,10 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
 
         {/* Existing QRs */}
         {loading ? (
-          <div className="text-center py-8 text-slate-400">載入中…</div>
+          <div className="text-center py-8 text-slate-400">{tx('載入中…', 'Loading…')}</div>
         ) : items.length === 0 ? (
           <div className="text-center py-10 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 mb-4">
-            尚未上載任何 QR Code。下面新增第一個吧！
+            {tx('尚未上載任何 QR Code。下面新增第一個吧！', 'No QR codes yet. Add your first one below!')}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -316,6 +318,7 @@ export function RedPacketManager({ ownerUid, eventId, onClose, showToast }) {
 }
 
 function RedPacketCard({ item, onEdit, onDelete }) {
+  const { t: tx, lang } = useUiLang();
   const meta = PROVIDERS[item.provider] || PROVIDERS.other;
   return (
     <div className="border border-slate-200 rounded-xl p-3 bg-white flex gap-3">
@@ -335,10 +338,10 @@ function RedPacketCard({ item, onEdit, onDelete }) {
           <span>{meta.emoji}</span>
           <span className="truncate">{item.label}</span>
         </div>
-        <div className="text-xs text-slate-500 mt-0.5">{meta.label}</div>
+        <div className="text-xs text-slate-500 mt-0.5">{lang === 'en' && meta.labelEn ? meta.labelEn : meta.label}</div>
         {item.suggested ? (
           <div className="text-sm text-rose-600 font-bold mt-1">
-            建議：HK$ {item.suggested}
+            {tx('建議：', 'Suggested: ')}HK$ {item.suggested}
           </div>
         ) : null}
         {item.note ? (
@@ -351,12 +354,12 @@ function RedPacketCard({ item, onEdit, onDelete }) {
             onClick={onEdit}
             className="px-2 py-1 text-xs text-slate-600 bg-slate-50 hover:bg-rose-50 hover:text-rose-600 border border-slate-200 rounded font-bold"
           >
-            <span className="text-xs">✏️</span> 編輯
+            <span className="text-xs">✏️</span> {tx('編輯', 'Edit')}
           </button>
           <button
             onClick={onDelete}
             className="px-2 py-1 text-xs text-slate-400 hover:text-red-600 hover:bg-red-50 border border-slate-200 rounded"
-            title="刪除"
+            title={tx('刪除', 'Delete')}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -367,6 +370,7 @@ function RedPacketCard({ item, onEdit, onDelete }) {
 }
 
 function EditRedPacketCard({ item, onSave, onCancel }) {
+  const { t: tx, lang } = useUiLang();
   const [provider, setProvider] = useState(item.provider || 'payme');
   const [label, setLabel] = useState(item.label || '');
   const [suggested, setSuggested] = useState(item.suggested || '');
@@ -380,7 +384,7 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
       >
         {Object.entries(PROVIDERS).map(([k, v]) => (
           <option key={k} value={k}>
-            {v.emoji} {v.label}
+            {v.emoji} {lang === 'en' && v.labelEn ? v.labelEn : v.label}
           </option>
         ))}
       </select>
@@ -388,14 +392,14 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
         type="text"
         value={label}
         onChange={(e) => setLabel(e.target.value)}
-        placeholder="顯示名稱 (例: PayMe - Jenny)"
+        placeholder={tx('顯示名稱 (例: PayMe - Jenny)', 'Display name (e.g. PayMe - Jenny)')}
         className="w-full p-2 text-sm rounded-lg border border-slate-300"
       />
       <input
         type="number"
         value={suggested}
         onChange={(e) => setSuggested(e.target.value)}
-        placeholder="建議金額 (可選)"
+        placeholder={tx('建議金額 (可選)', 'Suggested amount (optional)')}
         min="0"
         className="w-full p-2 text-sm rounded-lg border border-slate-300"
       />
@@ -403,7 +407,7 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
         type="text"
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="備註 (例: 留言請填新人名字)"
+        placeholder={tx('備註 (例: 留言請填新人名字)', 'Note (e.g. put the couple\'s names in the message)')}
         className="w-full p-2 text-sm rounded-lg border border-slate-300"
       />
       <div className="flex justify-end gap-2">
@@ -411,7 +415,7 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
           onClick={onCancel}
           className="px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 border border-slate-300 rounded"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={() =>
@@ -424,7 +428,7 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
           }
           className="px-2 py-1 text-xs text-white bg-rose-600 hover:bg-rose-700 rounded font-bold"
         >
-          儲存
+          {tx('儲存', 'Save')}
         </button>
       </div>
     </div>
@@ -432,6 +436,7 @@ function EditRedPacketCard({ item, onSave, onCancel }) {
 }
 
 function NewRedPacketForm({ onSubmit }) {
+  const { t: tx, lang } = useUiLang();
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState('payme');
   const [label, setLabel] = useState('');
@@ -447,7 +452,7 @@ function NewRedPacketForm({ onSubmit }) {
         onClick={() => setOpen(true)}
         className="w-full p-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-rose-300 hover:text-rose-600 font-bold flex items-center justify-center gap-2"
       >
-        <Plus className="w-4 h-4" /> 新增 QR Code
+        <Plus className="w-4 h-4" /> {tx('新增 QR Code', 'Add QR code')}
       </button>
     );
   }
@@ -472,7 +477,7 @@ function NewRedPacketForm({ onSubmit }) {
   return (
     <div className="rounded-xl border-2 border-rose-300 p-4 bg-rose-50/30 space-y-3">
       <div className="flex items-center justify-between">
-        <div className="font-bold text-slate-800 text-sm">新增 QR Code</div>
+        <div className="font-bold text-slate-800 text-sm">{tx('新增 QR Code', 'Add QR code')}</div>
         <button
           type="button"
           onClick={() => setOpen(false)}
@@ -490,7 +495,7 @@ function NewRedPacketForm({ onSubmit }) {
         >
           {Object.entries(PROVIDERS).map(([k, v]) => (
             <option key={k} value={k}>
-              {v.emoji} {v.label}
+              {v.emoji} {lang === 'en' && v.labelEn ? v.labelEn : v.label}
             </option>
           ))}
         </select>
@@ -498,14 +503,14 @@ function NewRedPacketForm({ onSubmit }) {
           type="text"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="顯示名稱 (例: PayMe - Jenny)"
+          placeholder={tx('顯示名稱 (例: PayMe - Jenny)', 'Display name (e.g. PayMe - Jenny)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <input
           type="number"
           value={suggested}
           onChange={(e) => setSuggested(e.target.value)}
-          placeholder="建議金額 (可選)"
+          placeholder={tx('建議金額 (可選)', 'Suggested amount (optional)')}
           min="0"
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
@@ -513,7 +518,7 @@ function NewRedPacketForm({ onSubmit }) {
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="備註 (例: 留言請填新人名字)"
+          placeholder={tx('備註 (例: 留言請填新人名字)', 'Note (e.g. put the couple\'s names in the message)')}
           className="col-span-6 p-2 rounded-lg border border-slate-300 text-sm"
         />
         <div className="col-span-12">
@@ -526,7 +531,7 @@ function NewRedPacketForm({ onSubmit }) {
           />
           {file && (
             <div className="mt-2 text-xs text-slate-500">
-              已選: {file.name} ({(file.size / 1024).toFixed(0)} KB)
+              {tx('已選', 'Selected')}: {file.name} ({(file.size / 1024).toFixed(0)} KB)
             </div>
           )}
         </div>
@@ -537,7 +542,7 @@ function NewRedPacketForm({ onSubmit }) {
           disabled={submitting}
           className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100"
         >
-          取消
+          {tx('取消', 'Cancel')}
         </button>
         <button
           onClick={handleSubmit}
@@ -545,7 +550,7 @@ function NewRedPacketForm({ onSubmit }) {
           className="px-3 py-1.5 text-sm rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1"
         >
           <Upload className="w-4 h-4" />
-          {submitting ? '上載中…' : '上載'}
+          {submitting ? tx('上載中…', 'Uploading…') : tx('上載', 'Upload')}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { setUiLang } from '../lib/uiLang';
 import { EventsDashboard } from './EventsDashboard';
 
 vi.mock('../hooks/useUserProfile', () => ({
@@ -27,6 +28,16 @@ const base = {
 };
 
 describe('EventsDashboard lobby', () => {
+  afterEach(() => { act(() => setUiLang('zh')); });
+
+  it('shows the lobby in English when the language is English', () => {
+    act(() => setUiLang('en'));
+    render(<EventsDashboard {...base} events={[{ id: 'ev-1', name: 'Our day', date: '' }]} />);
+    expect(screen.getByText('➕ Create another wedding')).toBeTruthy();
+    expect(screen.getByText('Date: Not set')).toBeTruthy();
+    expect(screen.queryByText('➕ 再建立一個婚禮')).toBeNull();
+  });
+
   it('does not say “another wedding” when there are no projects', () => {
     render(<EventsDashboard {...base} />);
     expect(screen.getByText('➕ 建立你的婚禮')).toBeTruthy();

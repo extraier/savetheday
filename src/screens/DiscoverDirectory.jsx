@@ -40,6 +40,7 @@
 //   compareMode      boolean — when in favorites view, allow + vendors
 //   compareTray      string[] (vendor ids; up to 3)
 
+import { useUiLang } from '../lib/uiLang';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -61,6 +62,7 @@ import { trackVendorView, trackVendorClick } from '../lib/vendorAnalytics';
 import {
   VENDOR_CATEGORIES,
   getVendorCategoryLabel,
+  categoryLabelFor,
 } from '../lib/config';
 import { parseFormattedNumber } from '../lib/format';
 import { CompareModal } from '../components/CompareModal';
@@ -75,12 +77,12 @@ function isSubMatch(filter) {
 const COMPARE_MAX = 5;
 
 const SORT_MODES = [
-  { value: 'recommended', label: '⭐ 推薦' },
-  { value: 'rating', label: '最高評分' },
-  { value: 'popular', label: '🔥 熱門' },
-  { value: 'price_asc', label: '價格由低至高' },
-  { value: 'price_desc', label: '價格由高至低' },
-  { value: 'newest', label: '最新加入' },
+  { value: 'recommended', label: '⭐ 推薦', labelEn: '⭐ Recommended' },
+  { value: 'rating', label: '最高評分', labelEn: 'Top rated' },
+  { value: 'popular', label: '🔥 熱門', labelEn: '🔥 Popular' },
+  { value: 'price_asc', label: '價格由低至高', labelEn: 'Price: low to high' },
+  { value: 'price_desc', label: '價格由高至低', labelEn: 'Price: high to low' },
+  { value: 'newest', label: '最新加入', labelEn: 'Newest' },
 ];
 
 function getCreatedAtMs(v) {
@@ -149,6 +151,7 @@ export function DiscoverDirectory({
   favoriteIds,
   onToggleFavorite,
 }) {
+  const { t: tx, lang } = useUiLang();
   const [search, setSearch] = useState('');
   const [sortMode, setSortMode] = useState('recommended');
   // 2026-07-21 — city filter. Empty = "all cities". When set,
@@ -355,7 +358,7 @@ export function DiscoverDirectory({
   // set; in default view it's the search-narrowed set.
   async function handleShare() {
     if (filtered.length === 0) {
-      setActionToast('未有可分享嘅商戶');
+      setActionToast(tx('未有可分享嘅商戶', 'No vendors to share'));
       setTimeout(() => setActionToast(null), 2200);
       return;
     }
@@ -363,7 +366,7 @@ export function DiscoverDirectory({
       (user && (user.displayName || user.email?.split('@')[0])) || '';
     await shareOrCopyShortlist(filtered, userName);
     setActionToast(
-      navigator.share ? '✓ 已開啟分享面板' : '✓ 商戶列表已複製到剪貼簿',
+      navigator.share ? tx('✓ 已開啟分享面板', '✓ Share sheet opened') : tx('✓ 商戶列表已複製到剪貼簿', '✓ Vendor list copied'),
     );
     setTimeout(() => setActionToast(null), 2200);
   }
@@ -400,22 +403,22 @@ export function DiscoverDirectory({
               className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"
             >
               <ChevronLeft className="w-6 h-6" />
-              全部類別
+              {tx('全部類別', 'All categories')}
             </button>
           ) : (
-            '探索優質婚禮商戶'
+            tx('探索優質婚禮商戶', 'Discover wedding vendors')
           )}
         </h2>
         <p className="text-sm text-slate-500">
           {inFavorites
-            ? '我哋嘅心水商戶'
+            ? tx('我哋嘅心水商戶', 'Our favourite vendors')
             : inMultiSelect
-            ? `已選 ${selectedCats.size} 個類別，商戶總數：${filteredCount}`
+            ? tx(`已選 ${selectedCats.size} 個類別，商戶總數：${filteredCount}`, `${selectedCats.size} categories selected, ${filteredCount} vendors`)
             : inSub
             ? filter.replace('.', ' › ')
             : inCategory
-            ? VENDOR_CATEGORIES[filter]?.label || ''
-            : `${counts.total} 個認證商戶，分 ${totalCategories} 大類`}
+            ? categoryLabelFor(VENDOR_CATEGORIES[filter]?.label || '', lang)
+            : tx(`${counts.total} 個認證商戶，分 ${totalCategories} 大類`, `${counts.total} verified vendors in ${totalCategories} categories`)}
         </p>
       </div>
 
@@ -429,10 +432,10 @@ export function DiscoverDirectory({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               inFavorites
-                ? '搜尋我嘅最愛商戶...'
+                ? tx('搜尋我嘅最愛商戶...', 'Search my favourites...')
                 : inMultiSelect
-                ? '喺已選類別入面搜尋...'
-                : '搜尋商戶名稱、描述或標籤...'
+                ? tx('喺已選類別入面搜尋...', 'Search the selected categories...')
+                : tx('搜尋商戶名稱、描述或標籤...', 'Search vendor name, description or tags...')
             }
             className="w-full pl-11 pr-10 py-3 rounded-full border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none transition-shadow"
           />
@@ -441,7 +444,7 @@ export function DiscoverDirectory({
               type="button"
               onClick={() => setSearch('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
-              aria-label="清除搜尋"
+              aria-label={tx('清除搜尋', 'Clear search')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -456,7 +459,7 @@ export function DiscoverDirectory({
             htmlFor="dd-city"
             className="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap"
           >
-            地區
+            {tx('地區', 'Area')}
           </label>
           <select
             id="dd-city"
@@ -464,7 +467,7 @@ export function DiscoverDirectory({
             onChange={(e) => setCityFilter(e.target.value)}
             className="px-3 py-2 rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none cursor-pointer"
           >
-            <option value="">全部地區</option>
+            <option value="">{tx('全部地區', 'All areas')}</option>
             {Object.entries(counts.cityCounts)
               .sort((a, b) => b[1] - a[1])
               .map(([city, n]) => (
@@ -479,7 +482,7 @@ export function DiscoverDirectory({
             htmlFor="dd-sort"
             className="text-xs font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap"
           >
-            排序
+            {tx('排序', 'Sort')}
           </label>
           <select
             id="dd-sort"
@@ -489,7 +492,7 @@ export function DiscoverDirectory({
           >
             {SORT_MODES.map((m) => (
               <option key={m.value} value={m.value}>
-                {m.label}
+                {lang === 'en' ? m.labelEn : m.label}
               </option>
             ))}
           </select>
@@ -514,7 +517,7 @@ export function DiscoverDirectory({
               inFavorites ? 'fill-rose-500 text-rose-500' : ''
             }`}
           />
-          我的最愛
+          {tx('我的最愛', 'My favourites')}
           {counts.favorites > 0 && (
             <span className="ml-1 text-xs opacity-70">({counts.favorites})</span>
           )}
@@ -532,10 +535,10 @@ export function DiscoverDirectory({
                 ? 'bg-slate-50 text-slate-300 cursor-not-allowed border-slate-100'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400 hover:text-emerald-600'
             }`}
-            title="複製現時顯示嘅商戶列表到剪貼簿/分享到其他 apps"
+            title={tx('複製現時顯示嘅商戶列表到剪貼簿/分享到其他 apps', 'Copy or share the vendors shown')}
           >
             <Share2 className="w-4 h-4" />
-            分享商戶列表
+            {tx('分享商戶列表', 'Share vendor list')}
             {filtered.length > 0 && (
               <span className="ml-1 text-xs opacity-70">
                 ({filtered.length})
@@ -556,7 +559,7 @@ export function DiscoverDirectory({
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            比較模式
+            {tx('比較模式', 'Compare mode')}
             {compareTray.size > 0 && (
               <span className="ml-1 text-xs opacity-70">
                 ({compareTray.size}/{COMPARE_MAX})
@@ -597,8 +600,8 @@ export function DiscoverDirectory({
               }`}
             >
               {selectedCats.size > 0
-                ? `✓ 多選模式（已選 ${selectedCats.size} 個）— 按此結束`
-                : '☐ 揀多過一個分類（多選模式）'}
+                ? tx(`✓ 多選模式（已選 ${selectedCats.size} 個）— 按此結束`, `✓ Multi-select (${selectedCats.size} selected) — tap to finish`)
+                : tx('☐ 揀多過一個分類（多選模式）', '☐ Pick more than one category (multi-select)')}
             </button>
           </div>
           <CategoryGrid
@@ -630,7 +633,7 @@ export function DiscoverDirectory({
                 }}
                 className="bg-emerald-600 text-white font-bold px-6 py-3 rounded-full shadow-md hover:bg-emerald-700 transition-colors"
               >
-                套用到篩選（{counts.total} 個商戶）
+                {tx(`套用到篩選（${counts.total} 個商戶）`, `Apply filter (${counts.total} vendors)`)}
               </button>
             </div>
           )}
@@ -655,15 +658,15 @@ export function DiscoverDirectory({
           favoriteIds={favoriteSet}
           emptyMessage={
             search
-    ? `已選類別入面未搵到「${search}」。`
-    : '已選類別入面未有商戶。'
+    ? tx(`已選類別入面未搵到「${search}」。`, `No match for "${search}" in the selected categories.`)
+    : tx('已選類別入面未有商戶。', 'No vendors in the selected categories.')
           }
           />
           {/* 2026-07-20 — infinite scroll sentinel */}
           {hasMore && (
           <InfiniteSentinel
             onIntersect={() => setVisibleCount((c) => c + 60)}
-            label="載入更多商戶"
+            label={tx('載入更多商戶', 'Load more vendors')}
           />
           )}
         </>
@@ -675,19 +678,19 @@ export function DiscoverDirectory({
           <div className="text-center mb-4">
           <p className="text-sm text-slate-500">
             {compareMode
-    ? '📊 選擇 2-3 個商戶加入比較籃（最多 3 個）'
-    : '撳商戶卡片 ❤️ 將佢加入或移出最愛。'}
+    ? tx('📊 選擇 2-3 個商戶加入比較籃（最多 3 個）', '📊 Pick 2-3 vendors to compare (max 3)')
+    : tx('撳商戶卡片 ❤️ 將佢加入或移出最愛。', 'Tap ❤️ on a vendor card to add or remove it from favourites.')}
           </p>
           </div>
           {/* 2026-07-20 — favorites quick-sort chips */}
           {counts.favorites >= 2 && (
           <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
-            <span className="text-xs text-slate-500 font-bold mr-1">排序：</span>
+            <span className="text-xs text-slate-500 font-bold mr-1">{tx('排序：', 'Sort:')}</span>
             {[
-    { value: 'newest', label: '🆕 新加入' },
-    { value: 'popular', label: '🔥 熱門' },
-    { value: 'rating', label: '⭐ 最高評分' },
-    { value: 'recommended', label: '✨ 推薦' },
+    { value: 'newest', label: tx('🆕 新加入', '🆕 New') },
+    { value: 'popular', label: tx('🔥 熱門', '🔥 Popular') },
+    { value: 'rating', label: tx('⭐ 最高評分', '⭐ Top rated') },
+    { value: 'recommended', label: tx('✨ 推薦', '✨ Recommended') },
             ].map((opt) => {
     const isActive = sortMode === opt.value;
     return (
@@ -717,14 +720,14 @@ export function DiscoverDirectory({
           onToggleCompare={toggleCompare}
           emptyMessage={
             search
-              ? `你嘅最愛入面未搵到「${search}」。`
-              : '未加入任何最愛商戶 — 喺商戶卡片上面撳 ❤️ 就可以加入!'
+              ? tx(`你嘅最愛入面未搵到「${search}」。`, `No match for "${search}" in your favourites.`)
+              : tx('未加入任何最愛商戶 — 喺商戶卡片上面撳 ❤️ 就可以加入!', 'No favourites yet. Tap ❤️ on a vendor card to add one!')
           }
           />
           {hasMore && (
           <InfiniteSentinel
             onIntersect={() => setVisibleCount((c) => c + 60)}
-            label="載入更多"
+            label={tx('載入更多', 'Load more')}
           />
           )}
         </>
@@ -746,14 +749,14 @@ export function DiscoverDirectory({
           favoriteIds={favoriteSet}
           emptyMessage={
             search
-    ? `冇商戶同時符合「${filter}」同「${search}」。`
-    : '呢個分類暫時未有商戶，試下其他分類啦！'
+    ? tx(`冇商戶同時符合「${filter}」同「${search}」。`, `No vendors match both "${filter}" and "${search}".`)
+    : tx('呢個分類暫時未有商戶，試下其他分類啦！', 'No vendors in this category yet. Try another one!')
           }
           />
           {hasMore && (
           <InfiniteSentinel
             onIntersect={() => setVisibleCount((c) => c + 60)}
-            label="載入更多"
+            label={tx('載入更多', 'Load more')}
           />
           )}
         </>
@@ -771,7 +774,7 @@ export function DiscoverDirectory({
         <ActionTray>
           <span className="flex items-center gap-2 text-sm font-bold text-slate-700">
             <BarChart3 className="w-4 h-4 text-indigo-600" />
-            比較籃：{compareTray.size} / {COMPARE_MAX} 個商戶
+            {tx('比較籃：', 'Compare: ')}{compareTray.size} / {COMPARE_MAX}{tx(' 個商戶', '')}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -779,14 +782,14 @@ export function DiscoverDirectory({
               onClick={() => setCompareTray(new Set())}
               className="px-3 py-1.5 rounded-full text-xs font-bold text-slate-500 hover:bg-slate-100 transition-colors"
             >
-              清除
+              {tx('清除', 'Clear')}
             </button>
             <button
               type="button"
               onClick={() => setShowCompareModal(true)}
               className="px-4 py-1.5 rounded-full text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition-colors"
             >
-              📊 比較 ({compareTray.size}/{COMPARE_MAX})
+              📊 {tx('比較', 'Compare')} ({compareTray.size}/{COMPARE_MAX})
             </button>
           </div>
         </ActionTray>
@@ -829,6 +832,7 @@ function CategoryGrid({
   multiSelectMode = false,
   selectedCats,
 }) {
+  const { t: tx, lang } = useUiLang();
   const allTopKeys = Object.keys(VENDOR_CATEGORIES);
 
   return (
@@ -859,19 +863,19 @@ function CategoryGrid({
           >
             <div className="text-4xl mb-2">{cfg.icon}</div>
             <div className="font-black text-slate-800 mb-1 text-sm flex items-center gap-1">
-              {cfg.label}
+              {categoryLabelFor(cfg.label, lang)}
               {isSelected && (
                 <span className="text-emerald-600 text-xs ml-auto">✓</span>
               )}
             </div>
             <div className="text-xs text-slate-500 mb-2">
-              {count === 0 ? '尚未有商戶' : `${count} 個商戶`}
+              {count === 0 ? tx('尚未有商戶', 'No vendors yet') : tx(`${count} 個商戶`, `${count} vendors`)}
             </div>
             {visibleSubs.length > 0 && (
               <ul className="space-y-0.5 text-[11px] text-slate-500 leading-relaxed border-t border-slate-100 pt-2">
                 {visibleSubs.map(([subKey, subLabel]) => (
                   <li key={subKey} className="flex justify-between gap-1">
-                    <span className="truncate">{subLabel}</span>
+                    <span className="truncate">{categoryLabelFor(subLabel, lang)}</span>
                     <span className="text-slate-400 font-bold flex-shrink-0">
                       {subItems[subKey]}
                     </span>
@@ -879,7 +883,7 @@ function CategoryGrid({
                 ))}
                 {remainingSubs > 0 && (
                   <li className="text-slate-400 italic">
-                    +{remainingSubs} 個分類...
+                    {tx(`+${remainingSubs} 個分類...`, `+${remainingSubs} more...`)}
                   </li>
                 )}
               </ul>
@@ -897,12 +901,13 @@ function CategoryGrid({
 // Multi-select applied view header — lists chosen categories as
 // dismissible chips, plus a "Clear all" link.
 function SelectedCategoryChips({ selectedCats, onToggle, onClear }) {
+  const { t: tx, lang } = useUiLang();
   if (selectedCats.size === 0) return null;
   return (
     <div className="max-w-4xl mx-auto mb-6">
       <div className="flex flex-wrap gap-2 items-center justify-center">
         <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-          已選類別
+          {tx('已選類別', 'Selected categories')}
         </span>
         {[...selectedCats].map((topKey) => {
           const cfg = VENDOR_CATEGORIES[topKey];
@@ -914,7 +919,7 @@ function SelectedCategoryChips({ selectedCats, onToggle, onClear }) {
               onClick={() => onToggle(topKey)}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-300 text-sm font-bold hover:bg-emerald-100 transition-colors"
             >
-              {cfg.icon} {cfg.label}
+              {cfg.icon} {categoryLabelFor(cfg.label, lang)}
               <X className="w-3 h-3" />
             </button>
           );
@@ -924,7 +929,7 @@ function SelectedCategoryChips({ selectedCats, onToggle, onClear }) {
           onClick={onClear}
           className="text-xs text-slate-400 hover:text-slate-700 underline ml-2"
         >
-          清除全部
+          {tx('清除全部', 'Clear all')}
         </button>
       </div>
     </div>
@@ -932,6 +937,7 @@ function SelectedCategoryChips({ selectedCats, onToggle, onClear }) {
 }
 
 function SubCategoryChips({ topKey, currentFilter, onFilterChange, subCounts }) {
+  const { t: tx, lang } = useUiLang();
   const cfg = VENDOR_CATEGORIES[topKey];
   if (!cfg) return null;
   const subs = Object.entries(cfg.subs);
@@ -949,7 +955,7 @@ function SubCategoryChips({ topKey, currentFilter, onFilterChange, subCounts }) 
           value={topKey}
           onClick={onFilterChange}
         >
-          📦 全部{cfg.label}
+          📦 {tx(`全部${cfg.label}`, `All ${categoryLabelFor(cfg.label, lang)}`)}
           {topCount > 0 && (
             <span className="ml-1.5 text-xs opacity-70">({topCount})</span>
           )}
@@ -1006,6 +1012,7 @@ function VendorGrid({
   onToggleCompare,
   emptyMessage,
 }) {
+  const { t: tx, lang } = useUiLang();
   if (vendors.length === 0) {
     return (
       <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
@@ -1017,7 +1024,7 @@ function VendorGrid({
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
       {vendors.map((vendor) => {
         const subLabel = vendor.subcategory
-          ? VENDOR_CATEGORIES[vendor.category]?.subs?.[vendor.subcategory]
+          ? categoryLabelFor(VENDOR_CATEGORIES[vendor.category]?.subs?.[vendor.subcategory] || "", lang) || null
           : null;
         const isFavorited = favoriteIds.has(vendor.id);
         const isCompared = compareTray?.has(vendor.id);
@@ -1042,13 +1049,13 @@ function VendorGrid({
               {vendor.category && VENDOR_CATEGORIES[vendor.category] && (
                 <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1 text-xs font-bold text-slate-700 shadow-sm">
                   {VENDOR_CATEGORIES[vendor.category].icon}{' '}
-                  {VENDOR_CATEGORIES[vendor.category].label}
+                  {categoryLabelFor(VENDOR_CATEGORIES[vendor.category].label, lang)}
                 </div>
               )}
               {vendor.featured && (
                 <div className="absolute top-3 right-14 bg-amber-100/95 backdrop-blur-sm text-amber-700 rounded-full px-2.5 py-1 text-[11px] font-black shadow-sm flex items-center gap-1">
                   <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                  推薦
+                  {tx('推薦', 'Recommended')}
                 </div>
               )}
               {/* 2026-07-20 — "新加入" badge for live-imported vendors
@@ -1057,7 +1064,7 @@ function VendorGrid({
               {vendor.isLive && (Date.now() - (vendor.createdAt || 0)) < 30 * 24 * 60 * 60 * 1000 && (
                 <div className="absolute top-12 left-3 bg-emerald-500 text-white rounded-full px-2.5 py-1 text-[10px] font-black shadow-sm flex items-center gap-1">
                   <Sparkles className="w-3 h-3" />
-                  新加入
+                  {tx('新加入', 'New')}
                 </div>
               )}
               {/* 2026-07-20 — "已啟動" verified badge. Surfaces
@@ -1066,7 +1073,7 @@ function VendorGrid({
               {vendor.signupStatus === 'claimed' && (
                 <div className="absolute bottom-3 left-3 bg-emerald-600 text-white rounded-full px-2.5 py-1 text-[10px] font-black shadow-md flex items-center gap-1 backdrop-blur-sm">
                   <CheckCircle2 className="w-3 h-3" />
-                  {vendor.planTier === 'pro' || vendor.planTier === 'premium' ? '認證商戶' : '已啟動'}
+                  {vendor.planTier === 'pro' || vendor.planTier === 'premium' ? tx('認證商戶', 'Verified') : tx('已啟動', 'Active')}
                 </div>
               )}
               {compareMode && (
@@ -1084,8 +1091,8 @@ function VendorGrid({
                       ? 'bg-indigo-600 text-white'
                       : 'bg-white/90 backdrop-blur-sm text-slate-400 hover:text-indigo-600 hover:bg-white border border-indigo-200'
                   } ${!isCompared && (compareTray?.size || 0) >= COMPARE_MAX ? 'opacity-30 cursor-not-allowed' : ''}`}
-                  aria-label={isCompared ? '從比較移除' : '加入比較'}
-                  title={isCompared ? '從比較移除' : '加入比較'}
+                  aria-label={isCompared ? tx('從比較移除', 'Remove from compare') : tx('加入比較', 'Add to compare')}
+                  title={isCompared ? tx('從比較移除', 'Remove from compare') : tx('加入比較', 'Add to compare')}
                 >
                   {isCompared ? (
                     <span className="font-black text-xs">✓</span>
@@ -1106,7 +1113,7 @@ function VendorGrid({
                       ? 'bg-rose-500 text-white hover:bg-rose-600'
                       : 'bg-white/90 backdrop-blur-sm text-slate-400 hover:text-rose-500 hover:bg-white'
                   }`}
-                  aria-label={isFavorited ? '從最愛移除' : '加入最愛'}
+                  aria-label={isFavorited ? tx('從最愛移除', 'Remove from favourites') : tx('加入最愛', 'Add to favourites')}
                 >
                   <Heart
                     className={`w-4 h-4 ${isFavorited ? 'fill-white' : ''}`}
@@ -1144,9 +1151,9 @@ function VendorGrid({
               {vendor.popularity && (() => {
                 const p = vendor.popularity;
                 let tier = null;
-                if (p.viewCount24h > 0) tier = { count: p.viewCount24h, label: '今日瀏覽', hot: true };
-                else if (p.viewCount7d > 0) tier = { count: p.viewCount7d, label: '近 7 日瀏覽' };
-                else if (p.viewCount30d > 0) tier = { count: p.viewCount30d, label: '近 30 日瀏覽' };
+                if (p.viewCount24h > 0) tier = { count: p.viewCount24h, label: tx('今日瀏覽', 'views today'), hot: true };
+                else if (p.viewCount7d > 0) tier = { count: p.viewCount7d, label: tx('近 7 日瀏覽', 'views in 7 days') };
+                else if (p.viewCount30d > 0) tier = { count: p.viewCount30d, label: tx('近 30 日瀏覽', 'views in 30 days') };
                 if (!tier) return null;
                 return (
                   <div className={`text-xs flex items-center gap-1 mb-2 ${tier.hot ? 'text-rose-600' : 'text-slate-500'}`}>
@@ -1161,7 +1168,7 @@ function VendorGrid({
                   {vendor.price}
                 </span>
                 <span className="text-sm font-bold text-slate-900 bg-slate-100 px-4 py-2 rounded-lg flex items-center gap-1">
-                  查看作品集 <ArrowRight className="w-3 h-3" />
+                  {tx('查看作品集', 'View portfolio')} <ArrowRight className="w-3 h-3" />
                 </span>
               </div>
             </div>
@@ -1173,15 +1180,16 @@ function VendorGrid({
 }
 
 function SearchEmpty({ onClear, query }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 mt-2">
-      <p className="text-slate-500 mb-3">「{query}」搵唔到任何商戶。</p>
+      <p className="text-slate-500 mb-3">{tx(`「${query}」搵唔到任何商戶。`, `No vendors found for "${query}".`)}</p>
       <button
         type="button"
         onClick={onClear}
         className="text-sm font-bold text-emerald-600 hover:text-emerald-700 underline"
       >
-        清除搜尋
+        {tx('清除搜尋', 'Clear search')}
       </button>
     </div>
   );
@@ -1197,7 +1205,7 @@ function SearchEmpty({ onClear, query }) {
 // the next batch starts loading BEFORE the user reaches the
 // bottom of the current page — feels smoother than a hard
 // "scroll to end" trigger.
-function InfiniteSentinel({ onIntersect, label = '載入更多' }) {
+function InfiniteSentinel({ onIntersect, label = 'Load more' }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
