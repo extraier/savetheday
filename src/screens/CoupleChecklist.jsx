@@ -1,3 +1,4 @@
+import { useUiLang } from '../lib/uiLang';
 import { useMemo, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
@@ -49,7 +50,7 @@ function categoryLabel(key) {
  * DateTimePicker — chip-style combined date+time picker for the
  * new-task form. Reads as one unit (`📅 12月31日 14:30`) and opens a
  * popover with date <input type="date">, time <input type="time">,
- * quick presets ('今天' / '明天' / '後天' / '+1 週'), and an
+ * quick presets (tx('今天', 'Today') / tx('明天', 'Tomorrow') / tx('後天', 'In 2 days') / tx('+1 週', '+1 week')), and an
  * "整天" toggle that clears the time (date-only mode).
  *
  * 2026-07-17 — replaces the two side-by-side inputs from the
@@ -59,6 +60,7 @@ function categoryLabel(key) {
  * close is more disruptive than helpful.
  */
 function DateTimePicker({ dueDate, dueTime, onChange }) {
+  const { t: tx } = useUiLang();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
@@ -106,17 +108,17 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
       >
         <CalendarIcon className="w-4 h-4 text-slate-400 shrink-0" />
         <span className="font-medium truncate">
-          {absolute || '揀日子...'}
+          {absolute || tx('揀日子...', 'Pick a date...')}
         </span>
         {allDay && dueDate && (
-          <span className="ml-auto text-[10px] text-slate-400 font-normal">整天</span>
+          <span className="ml-auto text-[10px] text-slate-400 font-normal">{tx('整天', 'All day')}</span>
         )}
       </button>
 
       {open && (
         <div
           role="dialog"
-          aria-label="任務到期日 / 時間"
+          aria-label={tx('任務到期日 / 時間', 'Task due date / time')}
           className="absolute z-30 left-0 right-0 top-full mt-2 rounded-xl bg-white shadow-xl border border-slate-200 p-3 w-[260px]"
         >
           {/* Quick presets row */}
@@ -126,28 +128,28 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
               className="px-2 py-1.5 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-rose-50 hover:text-rose-700"
               onClick={() => quickSet(0)}
             >
-              今天
+              {tx('今天', 'Today')}
             </button>
             <button
               type="button"
               className="px-2 py-1.5 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-rose-50 hover:text-rose-700"
               onClick={() => quickSet(1)}
             >
-              明天
+              {tx('明天', 'Tomorrow')}
             </button>
             <button
               type="button"
               className="px-2 py-1.5 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-rose-50 hover:text-rose-700"
               onClick={() => quickSet(2)}
             >
-              後天
+              {tx('後天', 'In 2 days')}
             </button>
             <button
               type="button"
               className="px-2 py-1.5 rounded-md text-[11px] font-medium bg-slate-100 hover:bg-rose-50 hover:text-rose-700"
               onClick={() => quickSet(7)}
             >
-              +1 週
+              {tx('+1 週', '+1 week')}
             </button>
           </div>
 
@@ -155,7 +157,7 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
           <div className="grid grid-cols-2 gap-2 mb-2">
             <label className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                日期
+                {tx('日期', 'Date')}
               </span>
               <input
                 type="date"
@@ -167,7 +169,7 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                時間
+                {tx('時間', 'Time')}
               </span>
               <input
                 type="time"
@@ -190,14 +192,14 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
                 }}
                 className="w-3.5 h-3.5 accent-rose-600"
               />
-              整天（全日）
+              {tx('整天（全日）', 'All day')}
             </label>
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="text-xs font-bold text-rose-600 hover:text-rose-700"
             >
-              完成
+              {tx('完成', 'Done')}
             </button>
           </div>
         </div>
@@ -225,6 +227,7 @@ function DateTimePicker({ dueDate, dueTime, onChange }) {
  * couples actually want to know: "is today THE day".
  */
 function TaskDeadline({ dueDate, dueTime }) {
+  const { t: tx } = useUiLang();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -234,7 +237,7 @@ function TaskDeadline({ dueDate, dueTime }) {
   if (!dueDate) {
     return (
       <div className="flex items-center gap-1">
-        <Clock className="w-3.5 h-3.5" /> 沒有期限
+        <Clock className="w-3.5 h-3.5" /> {tx('沒有期限', 'No due date')}
       </div>
     );
   }
@@ -268,7 +271,7 @@ function TaskDeadline({ dueDate, dueTime }) {
   let label, style;
   if (msRemaining < 0) {
     const days = Math.floor(overdueMs / 86_400_000);
-    label = days === 1 ? '已過 1 日' : `已過 ${days} 日`;
+    label = tx(days === 1 ? '已過 1 日' : `已過 ${days} 日`, days === 1 ? '1 day overdue' : `${days} days overdue`);
     style = 'bg-rose-50 text-rose-700 border-rose-200';
   } else {
     const days = Math.floor(msRemaining / 86_400_000);
@@ -277,16 +280,16 @@ function TaskDeadline({ dueDate, dueTime }) {
       // 2026-07-17 — when a task has both date + time, show the
       // actual time on the badge so couples see when the deadline
       // truly ticks. Otherwise keep the legacy "今天到期" wording.
-      label = dueTime ? `今天 ${dueTime} 到期` : '今天到期';
+      label = dueTime ? tx(`今天 ${dueTime} 到期`, `Due today ${dueTime}`) : tx('今天到期', 'Due today');
       style = 'bg-rose-50 text-rose-700 border-rose-200';
     } else if (days === 0) {
-      label = `今天仲有 ${hours} 小時`;
+      label = tx(`今天仲有 ${hours} 小時`, `${hours}h left today`);
       style = 'bg-amber-50 text-amber-700 border-amber-200';
     } else if (days <= 7) {
-      label = `${days} 日 ${hours} 小時`;
+      label = tx(`${days} 日 ${hours} 小時`, `${days}d ${hours}h`);
       style = 'bg-amber-50 text-amber-700 border-amber-200';
     } else {
-      label = `${days} 日 ${hours} 小時`;
+      label = tx(`${days} 日 ${hours} 小時`, `${days}d ${hours}h`);
       style = 'bg-slate-100 text-slate-600 border-slate-200';
     }
   }
@@ -294,7 +297,7 @@ function TaskDeadline({ dueDate, dueTime }) {
   return (
     <span
       className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${style}`}
-      title={`期限：${dueDate}${dueTime ? ` ${dueTime}` : ''}（剩下時間即時更新）`}
+      title={tx(`期限：${dueDate}${dueTime ? ` ${dueTime}` : ''}（剩下時間即時更新）`, `Due: ${dueDate}${dueTime ? ` ${dueTime}` : ''} (updates live)`)}
     >
       <Clock className="w-3 h-3" />
       {label}
@@ -311,12 +314,13 @@ function TaskDeadline({ dueDate, dueTime }) {
 // the couple can see e.g. "卡住：等緊場地回覆" without us crowding the
 // row.
 function VendorStatusChip({ status, note }) {
+  const { t: tx } = useUiLang();
   const map = {
-    pending:    { label: '商戶：待接',     color: 'bg-slate-100 text-slate-600 border-slate-200' },
-    accepted:   { label: '商戶：已接',     color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    in_progress:{ label: '商戶：進行中',   color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    blocked:    { label: '商戶：卡住',     color: 'bg-amber-50 text-amber-700 border-amber-200' },
-    done:       { label: '商戶：已完成',   color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+    pending:    { label: tx('商戶：待接', 'Vendor: pending'),     color: 'bg-slate-100 text-slate-600 border-slate-200' },
+    accepted:   { label: tx('商戶：已接', 'Vendor: accepted'),     color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    in_progress:{ label: tx('商戶：進行中', 'Vendor: in progress'),   color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    blocked:    { label: tx('商戶：卡住', 'Vendor: blocked'),     color: 'bg-amber-50 text-amber-700 border-amber-200' },
+    done:       { label: tx('商戶：已完成', 'Vendor: done'),   color: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
   };
   const m = map[status] || map.pending;
   return (
@@ -386,6 +390,7 @@ export function CoupleChecklist({
   // Keeping the prop would just sit unused; App.jsx no longer
   // passes it (handled in the global handler instead).
 }) {
+  const { t: tx } = useUiLang();
   const progressPercentage = Math.round(
     (tasks.filter((t) => t.isCompleted).length / (tasks.length || 1)) * 100,
   );
@@ -485,9 +490,9 @@ export function CoupleChecklist({
                 match recommendations. */}
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
               <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-bold text-slate-800">我的任務清單</h2>
+                <h2 className="text-xl font-bold text-slate-800">{tx('我的任務清單', 'My task list')}</h2>
             <div className="text-sm font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full">
-              進度 {progressPercentage}%
+              {tx('進度', 'Progress')} {progressPercentage}%
             </div>
           </div>
 
@@ -538,7 +543,7 @@ export function CoupleChecklist({
               />
             ))}
             {tasks.length === 0 && (
-              <div className="text-center py-8 text-slate-400">目前沒有籌備任務，立即新增！</div>
+              <div className="text-center py-8 text-slate-400">{tx('目前沒有籌備任務，立即新增！', 'No tasks yet. Add one now!')}</div>
             )}
           </div>
 
@@ -562,13 +567,13 @@ export function CoupleChecklist({
                 categoryKey: e.target.value === 'other' ? 'other' : '',
               })}
             >
-              <option value="">請選擇主類別...</option>
+              <option value="">{tx('請選擇主類別...', 'Choose a category...')}</option>
               {Object.entries(VENDOR_CATEGORIES).map(([topKey, top]) => (
                 <option key={topKey} value={topKey}>
                   {top.icon} {top.label}
                 </option>
               ))}
-              <option value="other">✏️ 自訂項目 (其他)...</option>
+              <option value="other">{tx('✏️ 自訂項目 (其他)...', '✏️ Custom item (other)...')}</option>
             </select>
 
             {newTaskForm.categoryTop &&
@@ -586,7 +591,7 @@ export function CoupleChecklist({
                   })}
                 >
                   <option value="">
-                    {VENDOR_CATEGORIES[newTaskForm.categoryTop].label} (全部)
+                    {VENDOR_CATEGORIES[newTaskForm.categoryTop].label} {tx('(全部)', '(all)')}
                   </option>
                   {Object.entries(
                     VENDOR_CATEGORIES[newTaskForm.categoryTop].subs
@@ -600,7 +605,7 @@ export function CoupleChecklist({
             {newTaskForm.categoryKey === 'other' && (
               <input
                 type="text"
-                placeholder="自訂項目名稱..."
+                placeholder={tx('自訂項目名稱...', 'Custom item name...')}
                 required
                 className="col-span-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
                 value={newTaskForm.customTitle}
@@ -609,7 +614,7 @@ export function CoupleChecklist({
             )}
             <input
               type="text"
-              placeholder="📍 指定場地 (選填)"
+              placeholder={tx('📍 指定場地 (選填)', '📍 Venue (optional)')}
               className="col-span-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
               value={newTaskForm.venue}
               onChange={(e) => onNewTaskFormChange({ ...newTaskForm, venue: e.target.value })}
@@ -633,7 +638,7 @@ export function CoupleChecklist({
             />
             <input
               type="number"
-              placeholder="大約預算 $"
+              placeholder={tx('大約預算 $', 'Rough budget $')}
               className="p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
               value={newTaskForm.estimatedCost}
               onChange={(e) => onNewTaskFormChange({ ...newTaskForm, estimatedCost: e.target.value })}
@@ -706,18 +711,18 @@ export function CoupleChecklist({
                 }
                 className="col-span-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none bg-white"
               >
-                <option value="">🤝 未指派兄弟姊妹 (從上方「兄弟姊妹」加入)</option>
+                <option value="">{tx('🤝 未指派兄弟姊妹 (從上方「兄弟姊妹」加入)', '🤝 No helper assigned (add helpers above)')}</option>
                 {helpersLoading && (
-                  <option value="" disabled>讀取中...</option>
+                  <option value="" disabled>{tx('讀取中...', 'Loading...')}</option>
                 )}
                 {!helpersLoading && helpers.length === 0 && (
-                  <option value="" disabled>尚未邀請任何兄弟姊妹</option>
+                  <option value="" disabled>{tx('尚未邀請任何兄弟姊妹', 'No helpers invited yet')}</option>
                 )}
                 {helpers.map((h) => (
                   <option key={h.id} value={h.id}>
-                    {h.displayName || h.name || '(未命名)'}
-                    {h.perms?.canScan ? ' · 接待' : ''}
-                    {h.perms?.canViewGuestList ? ' · 名冊' : ''}
+                    {h.displayName || h.name || tx('(未命名)', '(unnamed)')}
+                    {h.perms?.canScan ? tx(' · 接待', ' · reception') : ''}
+                    {h.perms?.canViewGuestList ? tx(' · 名冊', ' · guest list') : ''}
                 {helperNoTasksHint(h)}
                   </option>
                 ))}
@@ -725,7 +730,7 @@ export function CoupleChecklist({
             ) : (
               <input
                 type="text"
-                placeholder="輸入兄弟姊妹名稱 (例: 嘉嘉、阿明)..."
+                placeholder={tx('輸入兄弟姊妹名稱 (例: 嘉嘉、阿明)...', 'Helper name (e.g. Kaka, Ming)...')}
                 className="col-span-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
                 value={newTaskForm.assignedHelperName}
                 onChange={(e) =>
@@ -758,20 +763,20 @@ export function CoupleChecklist({
                 className="text-[11px] text-slate-500 hover:text-rose-600 font-medium"
               >
                 {newTaskForm.assignedHelperMode === 'pick'
-                  ? '✏️ + 自訂名稱'
-                  : '📋 從兄弟姊妹清單揀'}
+                  ? tx('✏️ + 自訂名稱', '✏️ + Custom name')
+                  : tx('📋 從兄弟姊妹清單揀', '📋 Pick from helpers')}
               </button>
               <span className="text-[10px] text-slate-400">
                 {newTaskForm.assignedHelperMode === 'pick'
-                  ? `${helpers.length} 位活躍兄弟姊妹`
-                  : '未邀請都可用，儲存後會保留名稱'}
+                  ? tx(`${helpers.length} 位活躍兄弟姊妹`, `${helpers.length} active helpers`)
+                  : tx('未邀請都可用，儲存後會保留名稱', 'Works without an invite; the name is kept')}
               </span>
             </div>
             <button
               type="submit"
               className="col-span-2 bg-slate-900 text-white font-bold py-3 rounded-lg mt-1 hover:bg-slate-800 shadow-sm flex items-center justify-center gap-2"
             >
-              <Plus className="w-4 h-4" /> 新增任務
+              <Plus className="w-4 h-4" /> {tx('新增任務', 'Add task')}
             </button>
           </form>
           ) : (
@@ -780,7 +785,7 @@ export function CoupleChecklist({
               onClick={() => setAddTaskOpen(true)}
               className="w-full bg-slate-900 text-white font-bold py-3 rounded-lg mt-4 hover:bg-slate-800 shadow-sm flex items-center justify-center gap-2"
             >
-              <Plus className="w-4 h-4" /> 新增任務
+              <Plus className="w-4 h-4" /> {tx('新增任務', 'Add task')}
             </button>
           )}
         </div>
@@ -868,6 +873,7 @@ function TaskRow({
   helpersLoading,
   onUpdateTask,
 }) {
+  const { t: tx } = useUiLang();
   const rowRef = useRef(null);
   const [showComments, setShowComments] = useState(false);
 
@@ -938,8 +944,8 @@ function TaskRow({
             <div className="flex items-center gap-1 font-bold text-sm flex-shrink-0 text-slate-700">
               <DollarSign className="w-4 h-4" />
               {task.isCompleted
-                ? `實際: ${formatMoney(task.actualCost)}`
-                : `預算: ${formatMoney(task.estimatedCost)}`}
+                ? `${tx('實際', 'Actual')}: ${formatMoney(task.actualCost)}`
+                : `${tx('預算', 'Budget')}: ${formatMoney(task.estimatedCost)}`}
             </div>
           </div>
           {task.venue && (
@@ -963,7 +969,7 @@ function TaskRow({
           >
             <CalendarDays className="w-3 h-3 text-slate-400" />
             <span>{formatAbsoluteDue(task.dueDate, task.dueTime)}</span>
-            {task.dueTime ? '' : <span className="text-[10px] text-slate-400 ml-0.5">整天</span>}
+            {task.dueTime ? '' : <span className="text-[10px] text-slate-400 ml-0.5">{tx('整天', 'All day')}</span>}
           </span>
         )}
       </div>
@@ -981,14 +987,14 @@ function TaskRow({
               }`}
               title={
                 task.assignedVendorUid
-                  ? '已指派商戶，可於其儀表板睇到'
-                  : '已指派聯絡人，商戶加入平台後即可睇到'
+                  ? tx('已指派商戶，可於其儀表板睇到', 'Assigned vendor; they can see it on their dashboard')
+                  : tx('已指派聯絡人，商戶加入平台後即可睇到', 'Assigned contact; they will see it once they join')
               }
             >
               <span className="flex-shrink-0">{task.assignedVendorUid ? '✓ ' : '⏳ '}</span>
               <span className="truncate min-w-0">
                 {task.assignedVendorName}
-                {task.assignedVendorUid ? '' : ' (未加入)'}
+                {task.assignedVendorUid ? '' : tx(' (未加入)', ' (not joined)')}
               </span>
             </span>
           )}
@@ -1004,14 +1010,14 @@ function TaskRow({
               }`}
               title={
                 task.assignedHelperUid
-                  ? '已指派兄弟姊妹'
-                  : '自訂名稱（非已邀請兄弟姊妹）'
+                  ? tx('已指派兄弟姊妹', 'Assigned helper')
+                  : tx('自訂名稱（非已邀請兄弟姊妹）', 'Custom name (not an invited helper)')
               }
             >
               <span className="flex-shrink-0">{task.assignedHelperUid ? '✓ ' : '🤝 '}</span>
               <span className="truncate min-w-0">
                 {task.assignedHelperName}
-                {task.assignedHelperUid ? '' : ' (未邀請)'}
+                {task.assignedHelperUid ? '' : tx(' (未邀請)', ' (not invited)')}
               </span>
             </span>
           )}
@@ -1031,8 +1037,8 @@ function TaskRow({
               e.stopPropagation();
               onSelect && onSelect();
             }}
-            title="AI 為你智能配對合適商戶"
-            aria-label="智能配對推薦"
+            title={tx('AI 為你智能配對合適商戶', 'AI matches suitable vendors for you')}
+            aria-label={tx('智能配對推薦', 'Smart vendor match')}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
               isActive
                 ? 'bg-rose-100 text-rose-700 border border-rose-200'
@@ -1040,7 +1046,7 @@ function TaskRow({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">智能配對</span>
+            <span className="hidden sm:inline">{tx('智能配對', 'Smart match')}</span>
           </button>
         )}
         <button
@@ -1049,14 +1055,14 @@ function TaskRow({
             onClearEditing && onClearEditing(task.id);
           }}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200"
-          title="編輯任務"
-          aria-label="編輯任務"
+          title={tx('編輯任務', 'Edit task')}
+          aria-label={tx('編輯任務', 'Edit task')}
         >
           {/* 2026-07-24 — use ✏️ emoji to match the rest of the
               wedding-day suite (大日流程 / 物資 / 歌單 / 敬茶).
               Was lucide <Pencil>. */}
           <span className="text-xs">✏️</span>
-          <span className="hidden sm:inline">編輯</span>
+          <span className="hidden sm:inline">{tx('編輯', 'Edit')}</span>
         </button>
         <button
           onClick={(e) => {
@@ -1068,11 +1074,11 @@ function TaskRow({
               ? 'bg-rose-50 text-rose-700 border-rose-200'
               : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200'
           }`}
-          title="留言"
-          aria-label="留言"
+          title={tx('留言', 'Comments')}
+          aria-label={tx('留言', 'Comments')}
         >
           <MessageCircle className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">留言</span>
+          <span className="hidden sm:inline">{tx('留言', 'Comments')}</span>
         </button>
         <button
           onClick={(e) => {
@@ -1080,11 +1086,11 @@ function TaskRow({
             onDelete(e);
           }}
           className="ml-auto flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-white text-slate-400 border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200"
-          title="刪除任務"
-          aria-label="刪除任務"
+          title={tx('刪除任務', 'Delete task')}
+          aria-label={tx('刪除任務', 'Delete task')}
         >
           <Trash2 className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">刪除</span>
+          <span className="hidden sm:inline">{tx('刪除', 'Delete')}</span>
         </button>
       </div>
     </div>
@@ -1113,6 +1119,7 @@ function TaskRow({
 }
 
 function TaskCostEditor({ task, onSave, onCancel }) {
+  const { t: tx } = useUiLang();
   const [estimatedCost, setEstimatedCost] = useState(
     Number(task.estimatedCost || 0).toLocaleString('en-US'),
   );
@@ -1131,11 +1138,11 @@ function TaskCostEditor({ task, onSave, onCancel }) {
     const est = Number(cleanedEst);
     const act = Number(cleanedAct);
     if (!cleanedEst || Number.isNaN(est) || est < 0) {
-      setError('請輸入有效預算金額');
+      setError(tx('請輸入有效預算金額', 'Enter a valid budget amount'));
       return;
     }
     if (!cleanedAct || Number.isNaN(act) || act < 0) {
-      setError('請輸入有效實際金額');
+      setError(tx('請輸入有效實際金額', 'Enter a valid actual amount'));
       return;
     }
     setSaving(true);
@@ -1143,7 +1150,7 @@ function TaskCostEditor({ task, onSave, onCancel }) {
       await onSave(task.id, est, act);
       onCancel && onCancel();
     } catch (e) {
-      setError(e?.message || '儲存失敗');
+      setError(e?.message || tx('儲存失敗', 'Save failed'));
     } finally {
       setSaving(false);
     }
@@ -1186,7 +1193,7 @@ function TaskCostEditor({ task, onSave, onCancel }) {
 
       <div className="grid grid-cols-2 gap-3 mb-3">
         <label className="block">
-          <span className="text-xs font-bold text-slate-600 mb-1 block">預算 (HKD)</span>
+          <span className="text-xs font-bold text-slate-600 mb-1 block">{tx('預算 (HKD)', 'Budget (HKD)')}</span>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
             <input
@@ -1203,7 +1210,7 @@ function TaskCostEditor({ task, onSave, onCancel }) {
         </label>
         <label className="block">
           <span className="text-xs font-bold text-slate-600 mb-1 block">
-            實際 (HKD) {task.isCompleted ? '' : <span className="font-normal text-slate-400">— 完成時填寫</span>}
+            {tx('實際 (HKD)', 'Actual (HKD)')} {task.isCompleted ? '' : <span className="font-normal text-slate-400">{tx('— 完成時填寫', '— fill in when done')}</span>}
           </span>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
@@ -1233,7 +1240,7 @@ function TaskCostEditor({ task, onSave, onCancel }) {
           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          {saving ? '儲存中...' : '儲存'}
+          {saving ? tx('儲存中...', 'Saving...') : tx('儲存', 'Save')}
         </button>
         <button
           type="button"
@@ -1242,10 +1249,10 @@ function TaskCostEditor({ task, onSave, onCancel }) {
           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
         >
           <X className="w-4 h-4" />
-          取消
+          {tx('取消', 'Cancel')}
         </button>
       </div>
-      <p className="text-[10px] text-slate-400 mt-2 text-center">完成時切換任務狀態會自動把實際金額填成預算金額</p>
+      <p className="text-[10px] text-slate-400 mt-2 text-center">{tx('完成時切換任務狀態會自動把實際金額填成預算金額', 'Marking a task done fills in the actual amount with the budget')}</p>
     </div>
   );
 }
@@ -1281,6 +1288,7 @@ function TaskFullEditor({
   // ownerNames is the raw {boyName, girlName} from the hook.
   ownerNames,
 }) {
+  const { t: tx } = useUiLang();
   const splitCategory = (cat) => {
     if (!cat) return { top: '', sub: '' };
     if (cat === 'other') return { top: 'other', sub: '' };
@@ -1396,7 +1404,7 @@ function TaskFullEditor({
       finalTitle = title || task.title || '';
     }
     if (!finalTitle) {
-      setError('請填寫任務名稱');
+      setError(tx('請填寫任務名稱', 'Enter a task name'));
       return;
     }
     const cleanedEst = Number(estimatedCost.replace(/[^0-9]/g, '')) || 0;
@@ -1419,7 +1427,7 @@ function TaskFullEditor({
         assignedHelperUid: chosenHelperUid,
       });
     } catch (e) {
-      setError(e?.message || '儲存失敗');
+      setError(e?.message || tx('儲存失敗', 'Save failed'));
       setSaving(false);
     }
   };
@@ -1431,13 +1439,13 @@ function TaskFullEditor({
     >
       <div className="flex items-center gap-2 mb-3">
         <Pencil className="w-5 h-5 text-rose-500" />
-        <h3 className="font-bold text-slate-800 flex-grow truncate">編輯任務</h3>
+        <h3 className="font-bold text-slate-800 flex-grow truncate">{tx('編輯任務', 'Edit task')}</h3>
         <button
           type="button"
           onClick={onCancel}
           disabled={saving}
           className="text-slate-400 hover:text-slate-600 p-1"
-          aria-label="關閉編輯"
+          aria-label={tx('關閉編輯', 'Close editor')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -1452,13 +1460,13 @@ function TaskFullEditor({
             setCategorySub('');
           }}
         >
-          <option value="">主類別...</option>
+          <option value="">{tx('主類別...', 'Category...')}</option>
           {Object.entries(VENDOR_CATEGORIES).map(([topKey, top]) => (
             <option key={topKey} value={topKey}>
               {top.icon} {top.label}
             </option>
           ))}
-          <option value="other">✏️ 自訂項目</option>
+          <option value="other">{tx('✏️ 自訂項目', '✏️ Custom item')}</option>
         </select>
         {categoryTop && categoryTop !== 'other' && VENDOR_CATEGORIES[categoryTop] && (
           <select
@@ -1466,7 +1474,7 @@ function TaskFullEditor({
             value={categorySub}
             onChange={(e) => setCategorySub(e.target.value)}
           >
-            <option value="">{VENDOR_CATEGORIES[categoryTop].label} (全部)</option>
+            <option value="">{VENDOR_CATEGORIES[categoryTop].label} {tx('(全部)', '(all)')}</option>
             {Object.entries(VENDOR_CATEGORIES[categoryTop].subs).map(([subKey, subLabel]) => (
               <option key={subKey} value={subKey}>
                 ↳ {subLabel}
@@ -1478,7 +1486,7 @@ function TaskFullEditor({
       {categoryTop === 'other' && (
         <input
           type="text"
-          placeholder="自訂項目名稱..."
+          placeholder={tx('自訂項目名稱...', 'Custom item name...')}
           required
           className="w-full mb-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
           value={customTitle}
@@ -1487,7 +1495,7 @@ function TaskFullEditor({
       )}
       <input
         type="text"
-        placeholder="📍 指定場地 (選填)"
+        placeholder={tx('📍 指定場地 (選填)', '📍 Venue (optional)')}
         className="w-full mb-2 p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
         value={venue}
         onChange={(e) => setVenue(e.target.value)}
@@ -1506,7 +1514,7 @@ function TaskFullEditor({
           <input
             type="text"
             inputMode="numeric"
-            placeholder="預算"
+            placeholder={tx('預算', 'Budget')}
             className="w-full pl-7 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm outline-none font-mono"
             value={estimatedCost}
             onChange={(e) => {
@@ -1521,7 +1529,7 @@ function TaskFullEditor({
           <input
             type="text"
             inputMode="numeric"
-            placeholder="實際"
+            placeholder={tx('實際', 'Actual')}
             className="w-full pl-7 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm outline-none font-mono"
             value={actualCost}
             onChange={(e) => {
@@ -1575,16 +1583,16 @@ function TaskFullEditor({
             onChange={(e) => setAssignedHelperId(e.target.value)}
             className="w-full p-2.5 border border-slate-300 rounded-lg text-sm outline-none bg-white"
           >
-            <option value="">🤝 未指派兄弟姊妹</option>
-            {helpersLoading && <option value="" disabled>讀取中...</option>}
+            <option value="">{tx('🤝 未指派兄弟姊妹', '🤝 No helper assigned')}</option>
+            {helpersLoading && <option value="" disabled>{tx('讀取中...', 'Loading...')}</option>}
             {!helpersLoading && helpers.length === 0 && (
-              <option value="" disabled>尚未邀請任何兄弟姊妹</option>
+              <option value="" disabled>{tx('尚未邀請任何兄弟姊妹', 'No helpers invited yet')}</option>
             )}
             {helpers.map((h) => (
               <option key={h.id} value={h.id}>
-                {h.displayName || h.name || '(未命名)'}
-                {h.perms?.canScan ? ' · 接待' : ''}
-                {h.perms?.canViewGuestList ? ' · 名冊' : ''}
+                {h.displayName || h.name || tx('(未命名)', '(unnamed)')}
+                {h.perms?.canScan ? tx(' · 接待', ' · reception') : ''}
+                {h.perms?.canViewGuestList ? tx(' · 名冊', ' · guest list') : ''}
                 {helperNoTasksHint(h)}
               </option>
             ))}
@@ -1594,7 +1602,7 @@ function TaskFullEditor({
                 at least one name is set; otherwise the option
                 would render as 死文字 with no uid. */}
             {(ownerNames?.boyName || ownerNames?.girlName) && (
-              <optgroup label="新人自己">
+              <optgroup label={tx('新人自己', 'The couple')}>
                 {ownerNames.boyName && (
                   <option value="owner-boy">🤵 {ownerNames.boyName}</option>
                 )}
@@ -1607,7 +1615,7 @@ function TaskFullEditor({
         ) : (
           <input
             type="text"
-            placeholder="輸入兄弟姊妹名稱..."
+            placeholder={tx('輸入兄弟姊妹名稱...', 'Helper name...')}
             className="w-full p-2.5 border border-slate-300 rounded-lg text-sm outline-none"
             value={assignedHelperName}
             onChange={(e) => setAssignedHelperName(e.target.value)}
@@ -1624,7 +1632,7 @@ function TaskFullEditor({
           }}
           className="text-[11px] text-slate-500 hover:text-rose-600 font-medium"
         >
-          {assignedHelperMode === 'pick' ? '✏️ + 自訂名稱' : '📋 從兄弟姊妹清單揀'}
+          {assignedHelperMode === 'pick' ? tx('✏️ + 自訂名稱', '✏️ + Custom name') : tx('📋 從兄弟姊妹清單揀', '📋 Pick from helpers')}
         </button>
       </div>
 
@@ -1638,7 +1646,7 @@ function TaskFullEditor({
           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
         >
           <Save className="w-4 h-4" />
-          {saving ? '儲存中...' : '儲存'}
+          {saving ? tx('儲存中...', 'Saving...') : tx('儲存', 'Save')}
         </button>
         <button
           type="button"
@@ -1647,7 +1655,7 @@ function TaskFullEditor({
           className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
         >
           <X className="w-4 h-4" />
-          取消
+          {tx('取消', 'Cancel')}
         </button>
       </div>
     </div>
@@ -1655,33 +1663,35 @@ function TaskFullEditor({
 }
 
 function EmptyMatch({ onGoDiscover }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="bg-white rounded-2xl p-10 shadow-sm border border-slate-200 text-center flex flex-col items-center justify-center min-h-[400px] bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-50/50 via-white to-white">
       <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
         <Search className="w-10 h-10 text-indigo-500" />
       </div>
-      <h3 className="text-xl font-bold text-slate-800 mb-3">尋找完美商戶靈感？</h3>
+      <h3 className="text-xl font-bold text-slate-800 mb-3">{tx('尋找完美商戶靈感？', 'Looking for vendor ideas?')}</h3>
       <p className="text-slate-500 mb-6 text-sm leading-relaxed max-w-sm">
-        點擊左側未完成任務，AI 會為你配對合適商戶；或直接進入「商戶指南」瀏覽作品集！
+        {tx('點擊左側未完成任務，AI 會為你配對合適商戶；或直接進入「商戶指南」瀏覽作品集！', 'Tap an open task on the left and AI will match vendors, or browse portfolios in Vendors.')}
       </p>
       <button
         onClick={onGoDiscover}
         className="bg-slate-900 text-white font-bold px-8 py-3.5 rounded-xl hover:bg-slate-800 transition-colors shadow-md w-full max-w-sm"
       >
-        🔍 立即探索商戶指南
+        {tx('🔍 立即探索商戶指南', '🔍 Explore vendors')}
       </button>
     </div>
   );
 }
 
 function VendorMatch({ activeCategory, activeVenue, vendors, onViewProfile, onGoJobBoard, onOpenChat, onVendorNotOnboarded }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="bg-transparent animate-in slide-in-from-right-4 duration-300">
       <div className="mb-5 flex items-end justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">智能配對推薦</h2>
+          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">{tx('智能配對推薦', 'Smart vendor match')}</h2>
           <p className="text-rose-600 font-medium text-sm mt-1">
-            正在尋找：{getTaskCategoryLabel(activeCategory) || '商戶'}{' '}
+            {tx('正在尋找：', 'Looking for: ')}{getTaskCategoryLabel(activeCategory) || tx('商戶', 'vendor')}{' '}
             {activeVenue && <span className="text-slate-500"> @ {activeVenue}</span>}
           </p>
         </div>
@@ -1701,12 +1711,12 @@ function VendorMatch({ activeCategory, activeVenue, vendors, onViewProfile, onGo
           ))
         ) : (
           <div className="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 text-center">
-            <p className="text-slate-500 mb-4 font-medium">資料庫暫時未有此場地的推薦商戶。</p>
+            <p className="text-slate-500 mb-4 font-medium">{tx('資料庫暫時未有此場地的推薦商戶。', 'No recommended vendors for this venue yet.')}</p>
             <button
               onClick={onGoJobBoard}
               className="bg-rose-100 text-rose-700 font-bold px-6 py-2.5 rounded-xl hover:bg-rose-200"
             >
-              不如去「求救板」出 Post 等 Vendor 搵你？
+              {tx('不如去「求救板」出 Post 等 Vendor 搵你？', 'Post on Get quotes and let vendors find you?')}
             </button>
           </div>
         )}
@@ -1716,6 +1726,7 @@ function VendorMatch({ activeCategory, activeVenue, vendors, onViewProfile, onGo
 }
 
 function VendorCard({ vendor, activeVenue, onViewProfile, onGoJobBoard, onOpenChat, onVendorNotOnboarded }) {
+  const { t: tx } = useUiLang();
   const isPerfectMatch =
     activeVenue && vendor.tags.some((tag) => activeVenue.includes(tag) || tag.includes(activeVenue));
   // 2026-07-21 — vendor.signupStatus === 'claimed' means they've
@@ -1739,7 +1750,7 @@ function VendorCard({ vendor, activeVenue, onViewProfile, onGoJobBoard, onOpenCh
     >
       {isPerfectMatch && (
         <div className="absolute top-0 right-6 -translate-y-1/2 bg-gradient-to-r from-rose-700 to-rose-800 text-white text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1">
-          <MapPin className="w-3 h-3" /> 場地經驗匹配
+          <MapPin className="w-3 h-3" /> {tx('場地經驗匹配', 'Venue experience match')}
         </div>
       )}
       <div className="flex gap-2 mb-3 flex-wrap">
@@ -1757,7 +1768,7 @@ function VendorCard({ vendor, activeVenue, onViewProfile, onGoJobBoard, onOpenCh
           know upfront which vendors they can message directly. */}
       {!isOnboarded && (
         <div className="inline-block mt-1 text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
-          未加入平台
+          {tx('未加入平台', 'Not on the platform')}
         </div>
       )}
       <div className="flex items-center gap-3 text-sm mb-4 mt-1">
@@ -1773,7 +1784,7 @@ function VendorCard({ vendor, activeVenue, onViewProfile, onGoJobBoard, onOpenCh
           onClick={() => onViewProfile(vendor)}
           className="flex-1 bg-slate-900 text-white py-2 rounded-xl text-sm font-bold hover:bg-slate-800"
         >
-          查看作品集
+          {tx('查看作品集', 'View portfolio')}
         </button>
         {/* 2026-07-21 — 索取報價 is now smart:
               • onboarded vendor → opens chat directly (call them)
@@ -1785,10 +1796,10 @@ function VendorCard({ vendor, activeVenue, onViewProfile, onGoJobBoard, onOpenCh
               ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
               : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
           }`}
-          title={isOnboarded ? '向商戶查詢詳情' : '商戶未加入平台，需要透過電郵邀請'}
+          title={isOnboarded ? tx('向商戶查詢詳情', 'Ask the vendor for details') : tx('商戶未加入平台，需要透過電郵邀請', 'Vendor not on the platform; invite by email')}
         >
           <MessageCircle className="w-4 h-4" />
-          {isOnboarded ? '訊息商戶' : '索取報價'}
+          {isOnboarded ? tx('訊息商戶', 'Message vendor') : tx('索取報價', 'Request a quote')}
         </button>
       </div>
     </div>

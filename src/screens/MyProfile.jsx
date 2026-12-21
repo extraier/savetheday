@@ -25,6 +25,7 @@
 // owners, and vendors — and it works for helpers too via the role
 // pills.
 
+import { useUiLang } from '../lib/uiLang';
 import { useState } from 'react';
 import { ChevronLeft, Crown, Copy, Check, LogOut, User as UserIcon, AlertCircle, ShieldCheck, KeyRound, ChevronRight, RotateCcw, Users, HardDrive } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -67,8 +68,15 @@ const UNLOCK_LABELS = {
   // couple can see exactly which unlock they have.
   'watermark-removed': '移除相簿浮水印',
 };
+const UNLOCK_LABELS_EN = {
+  'custom-template': 'Upload your own e-invitation design',
+  'storage-500mb': '+500MB album storage',
+  'permanent-archive': 'Keep the wedding archive forever',
+  'watermark-removed': 'Remove album watermark',
+};
 
 export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, showToast, deletedEvents = [], onRestoreEvent }) {
+  const { t: tx } = useUiLang();
   const { logout, hasPasswordProvider, sendEmailVerification } = useAuth();
   const { tier, unlocks, createdAt, promotedAt, referralCode, ownerNames, saveOwnerNames, referral, loading } = useUserProfile(currentUser);
   const [copied, setCopied] = useState(null);
@@ -97,7 +105,7 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
   };
 
   const handleLogout = () => {
-    if (window.confirm('確定要登出？登出後你仍可再次登入。')) {
+    if (window.confirm(tx('確定要登出？登出後你仍可再次登入。', 'Log out? You can sign in again any time.'))) {
       logout();
     }
   };
@@ -121,7 +129,7 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
       await sendEmailVerification();
       setVerifySent(true);
       setTimeout(() => setVerifySent(false), 3000);
-      showToast?.('已發送驗證信，請檢查收件箱及垃圾郵件夾');
+      showToast?.(tx('已發送驗證信，請檢查收件箱及垃圾郵件夾', 'Verification email sent. Check your inbox and spam folder.'));
     } catch (e) {
       const code = e?.code || '';
       // CF HttpsError wraps SDK codes in `functions/<code>`. Our CF
@@ -131,17 +139,17 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
         code === 'auth/too-many-requests' ||
         code === 'functions/resource-exhausted'
       ) {
-        showToast?.('嘗試次數太多，請稍後再試');
+        showToast?.(tx('嘗試次數太多，請稍後再試', 'Too many attempts. Try again later.'));
       } else if (
         code === 'auth/email-already-verified' ||
         (code === 'functions/failed-precondition' &&
           /already verified/i.test(e?.message || ''))
       ) {
-        showToast?.('電郵已驗證，重新整理頁面即可');
+        showToast?.(tx('電郵已驗證，重新整理頁面即可', 'Email already verified. Refresh the page.'));
       } else if (code === 'functions/failed-precondition') {
-        showToast?.(e?.message || '此帳戶無法發送驗證信');
+        showToast?.(e?.message || tx('此帳戶無法發送驗證信', 'Cannot send a verification email for this account'));
       } else {
-        showToast?.(e?.message || '發送失敗，請稍後再試');
+        showToast?.(e?.message || tx('發送失敗，請稍後再試', 'Sending failed. Try again later.'));
       }
     } finally {
       setVerifySending(false);
@@ -158,14 +166,14 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           type="button"
           onClick={onBack}
           className="flex items-center gap-1 text-sm font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors"
-          aria-label="返回"
+          aria-label={tx('返回', 'Back')}
         >
           <ChevronLeft className="w-4 h-4" />
-          返回
+          {tx('返回', 'Back')}
         </button>
         <h1 className="text-lg font-black text-slate-800 flex items-center gap-2">
           <UserIcon className="w-5 h-5" />
-          我的資料
+          {tx('我的資料', 'My profile')}
         </h1>
       </div>
 
@@ -177,13 +185,13 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold text-slate-800 truncate">
-              {currentUser.email || '未設定電郵'}
+              {currentUser.email || tx('未設定電郵', 'No email set')}
             </p>
             <div className="mt-1">
               {currentUser.emailVerified ? (
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   <ShieldCheck className="w-3 h-3" />
-                  已驗證電郵
+                  {tx('已驗證電郵', 'Email verified')}
                 </span>
               ) : (
                 // 2026-07-31 — turn the badge into a call-to-action.
@@ -197,14 +205,14 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
                   onClick={handleSendVerification}
                   disabled={verifySending || verifySent}
                   className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-full border border-amber-200 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                  aria-label="重新發送驗證電郵"
+                  aria-label={tx('重新發送驗證電郵', 'Resend verification email')}
                 >
                   <AlertCircle className="w-3 h-3" />
                   {verifySending
-                    ? '發送中…'
+                    ? tx('發送中…', 'Sending…')
                     : verifySent
-                    ? '已發送 ✓'
-                    : '未驗證電郵 · 重發驗證信'}
+                    ? tx('已發送 ✓', 'Sent ✓')
+                    : tx('未驗證電郵 · 重發驗證信', 'Email not verified · resend')}
                 </button>
               )}
             </div>
@@ -229,30 +237,30 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           width on small screens). */}
       <section className="mb-4">
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">
-          推薦朋友
+          {tx('推薦朋友', 'Refer friends')}
         </h2>
         <div className="grid grid-cols-3 gap-2">
           <ReferralKpi
             icon={<Users className="w-4 h-4" />}
-            label="已推薦"
+            label={tx('已推薦', 'Referred')}
             value={referral.loading ? '…' : referral.referred}
-            tooltip="用你推薦碼註冊嘅朋友"
+            tooltip={tx('用你推薦碼註冊嘅朋友', 'Friends who signed up with your code')}
           />
           <ReferralKpi
             icon={<Users className="w-4 h-4" />}
-            label="已領取"
+            label={tx('已領取', 'Claimed')}
             value={referral.loading ? '…' : referral.claimed}
-            tooltip="朋友已建立至少一個婚禮，可領取 +500MB"
+            tooltip={tx('朋友已建立至少一個婚禮，可領取 +500MB', 'Friend created a wedding; +500MB earned')}
           />
           <ReferralKpi
             icon={<HardDrive className="w-4 h-4" />}
-            label="額外儲存"
+            label={tx('額外儲存', 'Extra storage')}
             value={referral.loading ? '…' : `${referral.storageMbBonus}MB`}
-            tooltip="每推薦一位建立婚禮嘅朋友可獲 +500MB 儲存空間"
+            tooltip={tx('每推薦一位建立婚禮嘅朋友可獲 +500MB 儲存空間', 'Get +500MB for each referred friend who creates a wedding')}
           />
         </div>
         {referral.error === 'unauth' && (
-          <p className="mt-2 text-xs text-amber-700">請登入後查看推薦資料。</p>
+          <p className="mt-2 text-xs text-amber-700">{tx('請登入後查看推薦資料。', 'Sign in to see referrals.')}</p>
         )}
       </section>
 
@@ -260,7 +268,7 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           referral pipeline so the most-actionable info reads first. */}
       <section className="mb-4">
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">
-          會員狀態
+          {tx('會員狀態', 'Membership')}
         </h2>
         {loading ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
@@ -284,26 +292,26 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           event doc, so restore only needs to clear deletedAt. */}
       <section className="mb-4">
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">
-          垃圾桶
+          {tx('垃圾桶', 'Trash')}
         </h2>
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
           {deletedEvents.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-slate-500">垃圾桶暫時係空嘅。</p>
+            <p className="px-4 py-4 text-sm text-slate-500">{tx('垃圾桶暫時係空嘅。', 'Trash is empty.')}</p>
           ) : (
             deletedEvents.map((event) => (
               <div key={event.id} className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 last:border-b-0">
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-slate-800 truncate">{event.name}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">已移到垃圾桶</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{tx('已移到垃圾桶', 'Moved to trash')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onRestoreEvent?.(event)}
-                  aria-label={`還原 ${event.name}`}
+                  aria-label={tx(`還原 ${event.name}`, `Restore ${event.name}`)}
                   className="flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg border border-emerald-200 transition-colors flex-shrink-0"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  還原
+                  {tx('還原', 'Restore')}
                 </button>
               </div>
             ))
@@ -314,30 +322,30 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
       {/* Account metadata */}
       <section className="mb-4">
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">
-          賬號
+          {tx('賬號', 'Account')}
         </h2>
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
           <MetadataRow
-            label="用戶 ID"
+            label={tx('用戶 ID', 'User ID')}
             value={currentUser.uid}
             onCopy={() => handleCopy(currentUser.uid, 'uid')}
             copied={copied === 'uid'}
           />
           <MetadataRow
-            label="註冊時間"
+            label={tx('註冊時間', 'Joined')}
             value={formatDate(createdAt)}
           />
           <MetadataRow
-            label="推薦碼"
+            label={tx('推薦碼', 'Referral code')}
             // 2026-07-30 — show real referralCode (e.g. "STD-A4X7K")
             // from useUserProfile. The Cloud Function referralCodes.
             // onUserCreate mints this on every fresh signup. Still
             // copyable so users can share it; the existing
             // ReferralModal share UI is the primary share path.
-            value={referralCode || '（載入中）'}
+            value={referralCode || tx('（載入中）', '(loading)')}
             onCopy={referralCode ? () => handleCopy(referralCode, 'referral') : undefined}
             copied={copied === 'referral'}
-            copyLabel={referralCode ? '複製邀請碼' : undefined}
+            copyLabel={referralCode ? tx('複製邀請碼', 'Copy referral code') : undefined}
             muted
           />
         </div>
@@ -351,7 +359,7 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           a follow-up; just shows the verified status for now). */}
       <section className="mb-4">
         <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-1">
-          賬號安全
+          {tx('賬號安全', 'Account security')}
         </h2>
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
           <button
@@ -365,12 +373,12 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-800">
-                  {hasPasswordProvider(currentUser) ? '更換密碼' : '設定登入密碼'}
+                  {hasPasswordProvider(currentUser) ? tx('更換密碼', 'Change password') : tx('設定登入密碼', 'Set a password')}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
                   {hasPasswordProvider(currentUser)
-                    ? '已啟用電郵 + 密碼登入'
-                    : '現時只可以用 Google 登入'}
+                    ? tx('已啟用電郵 + 密碼登入', 'Email + password sign-in is on')
+                    : tx('現時只可以用 Google 登入', 'Google sign-in only for now')}
                 </p>
               </div>
             </div>
@@ -389,10 +397,10 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
           className="w-full flex items-center justify-center gap-2 bg-white border-2 border-slate-300 text-slate-700 font-bold py-3 rounded-2xl hover:bg-slate-50 hover:border-slate-400 transition-colors"
         >
           <LogOut className="w-4 h-4" />
-          登出
+          {tx('登出', 'Log out')}
         </button>
         <p className="text-center text-xs text-slate-400 mt-2">
-          登出後你仍可再次登入
+          {tx('登出後你仍可再次登入', 'You can sign in again any time')}
         </p>
       </section>
     </div>
@@ -400,16 +408,17 @@ export function MyProfile({ currentUser, onBack, onUpgrade, onChangePassword, sh
 }
 
 function PremiumCard({ promotedAt, unlocks }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="bg-gradient-to-br from-amber-50 to-rose-50 border-2 border-amber-300 rounded-2xl p-5 shadow-sm">
       <div className="flex items-center gap-2 mb-2">
         <Crown className="w-6 h-6 text-amber-500" />
-        <h3 className="text-lg font-black text-slate-800">👑 Premium 會員</h3>
+        <h3 className="text-lg font-black text-slate-800">{tx('👑 Premium 會員', '👑 Premium member')}</h3>
       </div>
       <p className="text-xs text-slate-600 mb-3">
         {promotedAt
-          ? `${formatDate(promotedAt)} 加入 · 永久`
-          : '永久'}
+          ? tx(`${formatDate(promotedAt)} 加入 · 永久`, `Joined ${formatDate(promotedAt)} · forever`)
+          : tx('永久', 'Forever')}
       </p>
       <ul className="space-y-1.5">
         {UNLOCK_TYPES.map((t) => {
@@ -425,35 +434,36 @@ function PremiumCard({ promotedAt, unlocks }) {
                 {has ? '✓' : '○'}
               </span>
               <span className={has ? '' : 'line-through'}>
-                {UNLOCK_LABELS[t] || t}
+                {tx(UNLOCK_LABELS[t] || t, UNLOCK_LABELS_EN[t])}
               </span>
             </li>
           );
         })}
       </ul>
       <p className="text-xs text-slate-600 mt-3 pt-3 border-t border-amber-200">
-        感謝支持 🙏
+        {tx('感謝支持 🙏', 'Thanks for your support 🙏')}
       </p>
     </div>
   );
 }
 
 function FreeCard({ createdAt, onUpgrade }) {
+  const { t: tx } = useUiLang();
   return (
     <div className="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-5 shadow-sm">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-2xl">🎁</span>
-        <h3 className="text-lg font-black text-slate-800">Free 會員</h3>
+        <h3 className="text-lg font-black text-slate-800">{tx('Free 會員', 'Free member')}</h3>
       </div>
       <p className="text-xs text-slate-500 mb-4">
         {createdAt
-          ? `${formatDate(createdAt)} 註冊`
-          : '歡迎使用 Save The Day'}
+          ? tx(`${formatDate(createdAt)} 註冊`, `Joined ${formatDate(createdAt)}`)
+          : tx('歡迎使用 Save The Day', 'Welcome to Save The Day')}
       </p>
       {!isAndroidApp() && (
       <>
       <p className="text-sm text-slate-600 mb-3">
-        想要所有功能 + 永久 Premium 徽章？
+        {tx('想要所有功能 + 永久 Premium 徽章？', 'Want every feature + a lifetime Premium badge?')}
       </p>
       <button
         type="button"
@@ -461,10 +471,10 @@ function FreeCard({ createdAt, onUpgrade }) {
         className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-rose-700 to-rose-800 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-xl hover:scale-105 transition-all"
       >
         <Crown className="w-4 h-4" />
-        升級為 Premium · HK$99
+        {tx('升級為 Premium', 'Upgrade to Premium')} · HK$99
       </button>
       <p className="text-[10px] text-slate-400 mt-2 text-center">
-        一次性付款 · 永久有效
+        {tx('一次性付款 · 永久有效', 'One-time payment · lasts forever')}
       </p>
       </>
       )}
@@ -472,7 +482,8 @@ function FreeCard({ createdAt, onUpgrade }) {
   );
 }
 
-function MetadataRow({ label, value, onCopy, copied, copyLabel = '複製', muted }) {
+function MetadataRow({ label, value, onCopy, copied, copyLabel: copyLabelProp, muted }) {
+  const { t: tx } = useUiLang();
   return (
     <div
       className={`flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 last:border-b-0 ${
@@ -488,17 +499,17 @@ function MetadataRow({ label, value, onCopy, copied, copyLabel = '複製', muted
           type="button"
           onClick={onCopy}
           className="flex items-center gap-1 text-xs font-bold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg border border-rose-200 transition-colors flex-shrink-0"
-          aria-label={copyLabel}
+          aria-label={copyLabelProp || tx('複製', 'Copy')}
         >
           {copied ? (
             <>
               <Check className="w-3 h-3" />
-              已複製
+              {tx('已複製', 'Copied')}
             </>
           ) : (
             <>
               <Copy className="w-3 h-3" />
-              {copyLabel}
+              {copyLabelProp || tx('複製', 'Copy')}
             </>
           )}
         </button>
