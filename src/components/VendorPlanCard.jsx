@@ -24,7 +24,7 @@ const money = (n) => `HK$${n.toLocaleString('en-US')}`;
 
 const PLAN_LABELS_EN = { free: 'Basic', pro: 'Pro Verified', premium: 'Premium' };
 const PLAN_FEATURES_EN = {
-  pro: ['Up to 100 portfolio items', 'Verified vendor badge', 'Unlimited quotes', 'Shown in AI matching', 'Basic performance stats'],
+  pro: ['Up to 100 portfolio items', 'Verified vendor badge', 'Unlimited quotes', 'Shown in smart match', 'Basic performance stats'],
   premium: ['Everything in Pro', 'Priority “Recommended” placement in the vendor guide'],
 };
 

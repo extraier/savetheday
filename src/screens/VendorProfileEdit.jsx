@@ -207,7 +207,7 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
             <Briefcase className="w-7 h-7 text-emerald-400" /> {tx('商戶專頁管理', 'Manage your page')}
           </h2>
           <p className="text-emerald-100 mt-2 text-sm">
-            {tx('完善你的專頁資料及上載最新作品。價格範圍會直接影響 AI 智能配對嘅結果。', 'Complete your page and upload your latest work. Your price range directly affects AI matching.')}
+            {tx('完善你的專頁資料及上載最新作品。價格範圍會直接影響智能配對嘅結果。', 'Complete your page and upload your latest work. Your price range directly affects smart match.')}
           </p>
         </div>
 
@@ -436,11 +436,11 @@ export function VendorProfileEdit({ vendor, user, onBack, onSaved }) {
             <h3 className="text-lg font-bold text-slate-800 mb-2 flex items-center gap-2">
               <DollarSign className="w-5 h-5 text-emerald-600" /> {tx('價格範圍', 'Price range')}
               <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                {tx('AI 配對必填', 'Required for AI matching')}
+                {tx('智能配對必填', 'Required for smart match')}
               </span>
             </h3>
             <p className="text-sm text-slate-500 mb-4">
-              {tx('設定你提供服務嘅價格範圍。新人嘅 AI 智能配對會優先推薦範圍內含佢哋預算嘅商戶。', 'Set your price range. AI matching recommends vendors whose range includes the couple’s budget first.')}
+              {tx('設定你提供服務嘅價格範圍。新人嘅智能配對會優先推薦範圍內含佢哋預算嘅商戶。', 'Set your price range. Smart match recommends vendors whose range includes the couple’s budget first.')}
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

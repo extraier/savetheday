@@ -22,7 +22,7 @@ export const PLAN_PRICES = {
 } as const;
 
 export const PLAN_FEATURES = {
-  pro: ['作品集最多 100 項', '認證商戶標記', '無限次報價', 'AI 智能配對曝光', '基本成效數據'],
+  pro: ['作品集最多 100 項', '認證商戶標記', '無限次報價', '智能配對曝光', '基本成效數據'],
   premium: ['包含 Pro 全部功能', '商戶指南「推薦」優先排序'],
 } as const;
 
