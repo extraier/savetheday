@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { setUiLang } from '../../lib/uiLang';
 
 vi.mock('../../lib/firebase', () => ({ functions: {} }));
 const real = await import('../../lib/shotList');
 const { ShotListTab } = await import('./ShotListTab');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  act(() => setUiLang('zh'));
+});
 
 function fakeApi(initial = []) {
   let shots = initial;
@@ -46,5 +50,13 @@ describe('ShotListTab', () => {
     await waitFor(() => expect(screen.getByTestId('shot-progress')).toHaveTextContent('已影 1 / 1'));
     fireEvent.click(screen.getByRole('button', { name: /開分享連結/ }));
     expect(await screen.findByTestId('shot-link-url')).toHaveTextContent(`https://savetheday.io/?shot-list=${'T'.repeat(32)}`);
+  });
+
+  it('shows the empty state and add form in English', async () => {
+    act(() => setUiLang('en'));
+    render(<ShotListTab ownerUid="o" eventId="e" rundown={rundown} api={fakeApi()} />);
+    expect(await screen.findByRole('button', { name: /Start with common shots/ })).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Add a shot' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create share link/ })).toBeInTheDocument();
   });
 });
