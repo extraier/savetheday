@@ -72,6 +72,7 @@ import {
   formatHKD,
   suggestTargetTables,
   autoAssignGuests,
+  HELPER_WRITABLE_TABLE_CATEGORIES,
 } from '../lib/seatingPure';
 // P13.4.5 perf — lazy-load the Find-Seat QR sheet so it doesn't
 // pull the firebase + Firestore wiring into the seating chunk
@@ -733,7 +734,7 @@ export function SeatingCanvas({
         await batch.commit();
         invalidateScannerTablesCache(ownerUid, eventId);
         setPresetsOpen(false);
-        showToast(tx(`已套用 ${presetLabel(preset, opts)} preset`, `Applied preset ${presetLabel(preset, opts)}`));
+        showToast(tx(`已套用 ${presetLabel(preset, opts, tx)} preset`, `Applied preset ${presetLabel(preset, opts, tx)}`));
       } catch (e) {
         console.error('[seating] applyPreset', e);
         showToast(tx('套用 preset 失敗，請重試', 'Applying preset failed, try again'));
@@ -1171,7 +1172,7 @@ export function SeatingCanvas({
           <button onClick={onBack} style={btnGhost}>{tx('← 返回', '← Back')}</button>
           <h2 style={{ margin: '8px 0 4px', color: '#0F766E' }}>{tx('🪑 Reception 座位表', '🪑 Reception seating')}</h2>
           <p style={{ margin: 0, color: '#64748B', fontSize: 13 }}>
-            {loading ? tx('載入緊…', 'Loading…') : tx(`現有 ${tables.length} 張枱 · 風格：${presetLabel(meta?.style ?? 'custom')}`, `${tables.length} tables · style: ${presetLabel(meta?.style ?? 'custom')}`)}
+            {loading ? tx('載入緊…', 'Loading…') : tx(`現有 ${tables.length} 張枱 · 風格：${presetLabel(meta?.style ?? 'custom', {}, tx)}`, `${tables.length} tables · style: ${presetLabel(meta?.style ?? 'custom', {}, tx)}`)}
           </p>
           {/* P13.4.1 — Budget pill. Shows projected cost vs cap
               (or "no cap" if budgetCap=0). Owner-only chrome. */}
@@ -1950,11 +1951,11 @@ function presetTables(style, opts = {}) {
   return []; // custom = empty board
 }
 
-function presetLabel(style, opts = {}) {
+function presetLabel(style, opts = {}, tx = (zh) => zh) {
   if (style === 'chinese') {
     const cap = opts.roundCapacity ?? 10;
     const cnt = opts.roundCount ?? 12;
-    return `中式 ${cnt} 圍 · ${cap}人/圍`;
+    return tx(`中式 ${cnt} 圍 · ${cap}人/圍`, `Chinese, ${cnt} tables of ${cap}`);
   }
   if (style === 'western') return tx('西式 8 long', 'Western, 8 long');
   return tx('自訂空板', 'Blank canvas');
