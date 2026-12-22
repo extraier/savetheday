@@ -2026,7 +2026,7 @@ export default function App() {
       fromStatus: task.status || null,
       toStatus: newStatusId,
       byUid: user.uid,
-      byName: vendor?.name || user.displayName || user.email || null,
+      byName: vendorProfile?.name || user.displayName || user.email || null,
       byRole: 'vendor',
       reason: statusNote || null,
       // 2026-08-09 — denormalize access-control fields so the top-level

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { X, Mail, Image as ImageIcon, Send, Upload, Crown, Sparkles, Edit2, Check, Loader2 } from 'lucide-react';
 import {
   INVITATION_TEMPLATES,
@@ -306,7 +307,7 @@ export function InvitationEditor({
       });
       const svgBase64 = dataUrl.split(',')[1];
 
-      const fn = httpsCallable(getFunctions(), 'updateTemplate');
+      const fn = httpsCallable(functions, 'updateTemplate');
       const result = await fn({ templateId, svgBase64, label });
       // Refresh the live list so the picker reflects the new preview URL.
       const live = await loadLiveTemplates(db, appId);
