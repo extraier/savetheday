@@ -35,6 +35,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import * as crypto from 'node:crypto';
+import { rulesPublicUrl } from './storagePublicUrl.pure';
 
 const db = getFirestore();
 const storage = getStorage();
@@ -371,7 +372,7 @@ async function _updateTemplateImpl(req: any): Promise<UpdateTemplateResult> {
 
   // 5. Build the public URL. Guests read the object through Storage rules
   //    on /invitation-templates/{fileName}, not a bucket-wide IAM grant.
-  const publicUrl = `https://storage.googleapis.com/${BUCKET.name}/${storagePath}`;
+  const publicUrl = rulesPublicUrl(BUCKET.name, storagePath);
 
   // 6. Upsert the matching Firestore doc. Templates are GLOBAL (not per-owner)
   //    because they're the stock background set the couple picks from.
