@@ -190,7 +190,8 @@ async function main() {
       console.warn(`[seed]   ⚠️  ${tpl.id}: makePublic failed (emulator or rules deny):`, e.message);
     }
 
-    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${storagePath}`;
+    // Goes through storage.rules (invitation-templates is public there), not a bucket-wide IAM grant.
+    const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(storagePath)}?alt=media`;
 
     // 3. Write the matching Firestore doc.
     const docRef = db

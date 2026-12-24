@@ -60,6 +60,7 @@ import {
 // claimAndApplyAsVendor so a claimed seeded vendor links to any
 // pre-existing unlinked contacts.
 import { linkMatchingVendorContacts } from './vendors';
+import { rulesPublicUrl } from './storagePublicUrl.pure';
 
 try {
   initializeApp();
@@ -306,7 +307,7 @@ export const claimSeededVendor = onCall(
         await f.delete();
         movedCount++;
         newPortfolioUrls.push(
-          `https://storage.googleapis.com/${bucket.name}/${newName}`,
+          rulesPublicUrl(bucket.name, newName),
         );
       }
       // Stash fresh portfolio URLs into the new doc
@@ -586,7 +587,7 @@ export const claimAndApplyAsVendor = onCall(
         await f.copy(bucket.file(newName));
         await f.delete();
         movedCount++;
-        newPortfolioUrls.push(`https://storage.googleapis.com/${bucket.name}/${newName}`);
+        newPortfolioUrls.push(rulesPublicUrl(bucket.name, newName));
       }
       if (newPortfolioUrls.length) {
         newDoc.portfolio = newPortfolioUrls;
