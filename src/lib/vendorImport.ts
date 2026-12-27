@@ -410,12 +410,12 @@ export async function commitImportPlan(
         })),
       });
       written += chunk.length;
-      onProgress?.({ total: accepted.length, done: written, failed, lastError });
+      options.onProgress?.({ total: accepted.length, done: written, failed, lastError });
     } catch (err: unknown) {
       failed += chunk.length;
       lastError =
         err instanceof Error ? err.message : 'Unknown Firestore write error';
-      onProgress?.({ total: accepted.length, done: written, failed, lastError });
+      options.onProgress?.({ total: accepted.length, done: written, failed, lastError });
     }
   }
 
