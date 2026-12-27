@@ -9,6 +9,14 @@ describe('landingShellDecision', () => {
     });
   });
 
+  it('opens a public merchant page', () => {
+    expect(landingShellDecision({ pathname: '/shop/abc_1' })).toEqual({ kind: 'vendor-page', vendorId: 'abc_1' });
+    expect(landingShellDecision({ pathname: '/shop/%E8%8A%B1/' }).vendorId).toBe('花');
+    expect(landingShellDecision({ pathname: '/shop' }).kind).toBe('login');
+    expect(landingShellDecision({ pathname: '/shop/a/b' }).kind).toBe('login');
+    expect(landingShellDecision({ pathname: '/shop/%' }).kind).toBe('login');
+  });
+
   it('opens couple signup without the full app', () => {
     expect(landingShellDecision({ hash: '#signup' })).toEqual({
       kind: 'login',

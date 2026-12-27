@@ -21,7 +21,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, FieldPath, Timestamp } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
-import { isNewApproval, sendApprovalEmail } from './vendorApprovalEmail';
+import { sendApprovalEmail, shouldSendApproval } from './vendorApprovalEmail';
 import * as crypto from 'crypto';
 import { resolveGuestLinkTtlHours } from './guestLinkTtl';
 import { guestLinkIndexDocPath, readGuestLinkIndexPath } from './guestLinkIndex.pure';
@@ -1525,24 +1525,32 @@ export const adminUpdateVendor = onCall({ cors: true, region: "us-central1", sec
   const ref = db.collection('vendors').doc(vendorUid);
   const adminUid = req.auth.uid;
   // Read and write together, so a double click cannot send two approval emails.
-  const before = await db.runTransaction(async (tx) => {
+  const { before, notify } = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) {
       throw new HttpsError('not-found', 'Vendor not found.');
     }
+    const before = snap.data() ?? {};
+    const notify = shouldSendApproval(before, updates.status);
     tx.update(ref, {
       ...updates,
+      ...(notify ? { approvalEmail: { status: 'sending', at: FieldValue.serverTimestamp() } } : {}),
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: adminUid,
     });
-    return snap.data() ?? {};
+    return { before, notify };
   });
 
-  if (!isNewApproval(before.status, updates.status)) return { ok: true, vendorUid };
+  if (!notify) return { ok: true, vendorUid };
   const approvalEmail = await sendApprovalEmail(vendorUid, updates.name ?? before.name, {
     smtpUrl: SMTP_URL.value(),
     from: SMTP_FROM.value(),
   });
+  try {
+    await ref.update({ approvalEmail: { status: approvalEmail, at: FieldValue.serverTimestamp() } });
+  } catch (err) {
+    console.error('[vendorApproval] could not record the result', vendorUid, approvalEmail, (err as Error).message);
+  }
   return { ok: true, vendorUid, approvalEmail };
 });
 

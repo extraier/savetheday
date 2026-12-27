@@ -3,12 +3,34 @@
 import { getAuth } from 'firebase-admin/auth';
 import { sendViaSendgrid } from './sendgridMailer';
 
+const SITE = 'https://savetheday.io';
+/** Replies land in Admin → support mail. */
+const REPLY_TO = 'support@savetheday.io';
+
 /** sent, failed, or skipped when there is nobody to email. */
 export type ApprovalEmailResult = 'sent' | 'failed' | 'no-account';
 
 /** True only when an application becomes public, not when a suspension is lifted. */
 export function isNewApproval(before: unknown, after: unknown): boolean {
   return after === 'approved' && (before === 'pending' || before === 'rejected');
+}
+
+/**
+ * True when this change should send the email. `approvalEmail` on the merchant
+ * record remembers an earlier send, so one that goes back to pending and is
+ * approved again is not emailed twice. A failed send may be tried again.
+ */
+export function shouldSendApproval(
+  before: { status?: unknown; approvalEmail?: unknown },
+  after: unknown,
+): boolean {
+  const last = (before.approvalEmail as { status?: unknown } | undefined)?.status;
+  return isNewApproval(before.status, after) && last !== 'sent' && last !== 'sending';
+}
+
+/** The merchant's public page. src/lib/vendorPageUrl.js reads the same path. */
+export function vendorPageUrl(vendorUid: string): string {
+  return `${SITE}/shop/${encodeURIComponent(vendorUid)}`;
 }
 
 function escapeHtml(value: string): string {
@@ -19,37 +41,36 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function approvalEmail(vendorName: unknown): { subject: string; text: string; html: string } {
-  const name = (typeof vendorName === 'string' ? vendorName.replace(/\s+/g, ' ').trim() : '') || '你嘅商戶';
-  const subject = `「${name}」已通過審批，專頁已公開`;
-  const steps = [
-    '用申請時嘅電郵登入 savetheday.io，去商戶接單大堂。如果仍然見到「審批中」，請登出再登入。',
-    '睇下有冇新人查詢，同埋可以報價嘅服務要求。',
-    '檢查專頁資料。第一張作品相就係封面，揀張橫相效果最好。',
-  ];
+/** The wording was approved by the product owner on 2026-12-27. Do not edit it without asking. */
+export function approvalEmail(
+  vendorName: unknown,
+  pageUrl: string,
+): { subject: string; text: string; html: string } {
+  const name = (typeof vendorName === 'string' ? vendorName.replace(/\s+/g, ' ').trim() : '') || '商戶';
+  const url = escapeHtml(pageUrl);
+  const p = (body: string) => `<p style="margin:0 0 16px;">${body}</p>`;
+  const link = (href: string, label: string) => `<a href="${href}" style="color:#047857;">${label}</a>`;
   return {
-    subject,
+    subject: '你嘅 Save The Day 商戶專頁已經公開 🎉',
     text: [
-      `${name}，你好：`,
-      '',
-      '你嘅商戶申請已經通過。新人而家可以喺商戶指南搵到你，同直接傳訊息畀你。',
-      '',
-      ...steps.map((step, i) => `${i + 1}. ${step}`),
-      '',
-      '登入：https://savetheday.io',
-      '教學：https://savetheday.io/for-vendors',
-      '有問題請電郵 support@savetheday.io',
-      '',
-      'Save The Day',
-    ].join('\n'),
-    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1e293b;">
-  <h2 style="margin:0 0 12px;">你嘅專頁已經公開</h2>
-  <p style="line-height:1.6;">${escapeHtml(name)}，你好：你嘅商戶申請已經通過。新人而家可以喺商戶指南搵到你，同直接傳訊息畀你。</p>
-  <ol style="line-height:1.6;padding-left:20px;">${steps.map((step) => `<li style="margin:8px 0;">${step}</li>`).join('')}</ol>
-  <p style="margin:24px 0;"><a href="https://savetheday.io" style="display:inline-block;padding:12px 24px;background:#047857;color:#fff;text-decoration:none;border-radius:10px;font-weight:700;">登入商戶版</a></p>
-  <p style="line-height:1.6;"><a href="https://savetheday.io/for-vendors" style="color:#047857;">睇返教學</a>。有問題請電郵 <a href="mailto:support@savetheday.io" style="color:#047857;">support@savetheday.io</a>。</p>
-  <p style="font-size:12px;color:#64748b;">Save The Day · savetheday.io</p>
-</div>`,
+      `你好 ${name}，`,
+      '好消息，你嘅 Save The Day 商戶專頁已經通過審批並正式公開：',
+      pageUrl,
+      `你可以登入 Save The Day（${SITE}），隨時查看同回覆新人傳嚟嘅訊息，亦可以更新專頁資料、作品同服務內容，令新人更容易了解你哋。`,
+      '如果登入或者使用上有任何問題，歡迎直接回覆呢封電郵，或者喺 Instagram 聯絡 @savetheday.hk，我哋會盡快幫你。',
+      '多謝你加入 Save The Day，期待同你一齊幫新人籌備婚禮！',
+      'Save The Day 團隊',
+    ].join('\n\n'),
+    html: `<!doctype html><html lang="zh-Hant-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#ffffff;">
+<div style="font-family:-apple-system,BlinkMacSystemFont,'PingFang HK','Microsoft JhengHei','Segoe UI',sans-serif;font-size:16px;line-height:1.7;max-width:520px;margin:0 auto;padding:24px;color:#1e293b;">
+${p(`你好 ${escapeHtml(name)}，`)}
+${p('好消息，你嘅 Save The Day 商戶專頁已經通過審批並正式公開：')}
+<p style="margin:0 0 16px;word-break:break-all;">${link(url, url)}</p>
+${p(`你可以${link(SITE, '登入 Save The Day')}，隨時查看同回覆新人傳嚟嘅訊息，亦可以更新專頁資料、作品同服務內容，令新人更容易了解你哋。`)}
+${p(`如果登入或者使用上有任何問題，歡迎直接回覆呢封電郵，或者喺 Instagram 聯絡 ${link('https://www.instagram.com/savetheday.hk/', '@savetheday.hk')}，我哋會盡快幫你。`)}
+${p('多謝你加入 Save The Day，期待同你一齊幫新人籌備婚禮！')}
+${p('Save The Day 團隊')}
+</div></body></html>`,
   };
 }
 
@@ -69,18 +90,22 @@ export async function sendApprovalEmail(
     return 'failed';
   }
   if (!email) return 'no-account';
+  // Cloud Logging adds the time. The merchant's address stays out of the log.
+  const logFailure = (reason: unknown, statusCode?: number) =>
+    console.error('[vendorApproval] email failed', { uid, vendorName, statusCode, reason });
   try {
     const result = await sendViaSendgrid({
       smtpUrl: mail.smtpUrl,
       from: mail.from || 'no-reply@savetheday.io',
       fromName: 'Save The Day',
+      replyTo: REPLY_TO,
       to: email,
-      ...approvalEmail(vendorName),
+      ...approvalEmail(vendorName, vendorPageUrl(uid)),
     });
     if (result.ok) return 'sent';
-    console.error('[vendorApproval] email failed', uid, result.error);
+    logFailure(result.error, result.statusCode);
   } catch (err) {
-    console.error('[vendorApproval] email failed', uid, (err as Error).message);
+    logFailure((err as Error).message);
   }
   return 'failed';
 }

@@ -20,6 +20,8 @@ const VendorSignupCard = lazy(() =>
   import('./components/VendorSignupCard').then((m) => ({ default: m.VendorSignupCard })),
 );
 
+const VendorPublicPage = lazy(() => import('./screens/VendorPublicPage'));
+
 function Connecting() {
   return (
     <div className="min-h-screen flex items-center justify-center text-slate-500">
@@ -50,7 +52,7 @@ function consumeInitialEntry() {
     ...loc,
     partnerTokenStashed: readPartnerTokenStashed(),
   });
-  if (decision.kind === 'app' || decision.kind === 'legal') {
+  if (['app', 'legal', 'vendor-page'].includes(decision.kind)) {
     return { loc, invite: null, signingUpAs: null };
   }
   try {
@@ -119,6 +121,14 @@ export function Boot() {
     return (
       <Suspense fallback={<Connecting />}>
         <WeddingPreview />
+      </Suspense>
+    );
+  }
+
+  if (decision.kind === 'vendor-page') {
+    return (
+      <Suspense fallback={<Connecting />}>
+        <VendorPublicPage vendorId={decision.vendorId} />
       </Suspense>
     );
   }

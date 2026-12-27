@@ -9,6 +9,7 @@ import { parseGuestParams } from './guestMode';
 import { legalNoticeKey } from './legalNotice';
 import { authEntryState } from './authEntry';
 import { captureVendorInvite } from './vendorInviteLink';
+import { vendorIdFromPath } from './vendorPageUrl';
 
 const PARTNER_STORAGE_KEY = '__heropartnerinvite_token';
 const PARTNER_STALE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,6 +36,10 @@ export function landingShellDecision({
 } = {}) {
   const path = String(pathname || '').split('?')[0].replace(/\/+$/, '') || '/';
   if (path === '/delete-account') return { kind: 'delete-account' };
+
+  // Public merchant page (/shop/<id>), opened without login.
+  const vendorId = vendorIdFromPath(path);
+  if (vendorId) return { kind: 'vendor-page', vendorId };
 
   const legal = legalNoticeKey(pathname);
   if (legal) return { kind: 'legal', page: legal };
