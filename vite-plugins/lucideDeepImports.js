@@ -41,7 +41,7 @@
 //   - `import * as Icons from 'lucide-react'` → left as-is.
 //   - `import Default from 'lucide-react'` → left as-is.
 //   - `import 'lucide-react'` (side-effect) → left as-is.
-//   - Comments inside braces (rare) → skipped.
+//   - Comments inside braces → removed before the names are read.
 //
 // Source files: NO edits required. The transform runs in
 // dev (HMR-friendly — re-rewrites on each file change) and
@@ -214,6 +214,21 @@ export function lucideDeepImportsPlugin(opts = {}) {
 }
 
 /**
+ * Names between the braces of an import, without comments.
+ * A comment sits in the same comma-separated piece as the name
+ * after it, so skipping the piece would drop that icon's import
+ * and crash the screen with a ReferenceError.
+ */
+function splitImportNames(namesRaw) {
+  return namesRaw
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+}
+
+/**
  * Parse every `import { … } from 'lucide-react'` block in
  * `source` and return the list of (start, end, replacement)
  * edits to apply.
@@ -237,11 +252,7 @@ function findLucideImportReplacements(source, iconMap) {
     const indent = m[1];
     const namesRaw = m[2];
     const entries = [];
-    for (const rawName of namesRaw.split(',')) {
-      const trimmed = rawName.trim();
-      if (!trimmed) continue;
-      // Skip inline comment tokens inside the braces (rare).
-      if (trimmed.startsWith('//') || trimmed.startsWith('/*')) continue;
+    for (const trimmed of splitImportNames(namesRaw)) {
       let original, alias;
       if (trimmed.includes(' as ')) {
         const parts = trimmed.split(/\s+as\s+/);
@@ -281,7 +292,7 @@ function findLucideImportReplacements(source, iconMap) {
       // unresolved subset.
       const unresolvedNames = entries
         .filter(({ original }) => !iconMap.get(original))
-        .map(({ original }) => original)
+        .map(({ original, alias }) => (original === alias ? original : `${original} as ${alias}`))
         .join(', ');
       const deepBlock = lines.join('\n');
       const barrelLine = `${indent}import { ${unresolvedNames} } from 'lucide-react';`;
@@ -312,10 +323,7 @@ function collectUnresolvedNames(source, iconMap) {
   const unresolved = [];
   for (const m of source.matchAll(re)) {
     const namesRaw = m[1];
-    for (const rawName of namesRaw.split(',')) {
-      const trimmed = rawName.trim();
-      if (!trimmed) continue;
-      if (trimmed.startsWith('//') || trimmed.startsWith('/*')) continue;
+    for (const trimmed of splitImportNames(namesRaw)) {
       const original = trimmed.includes(' as ')
         ? trimmed.split(/\s+as\s+/)[0].trim()
         : trimmed;

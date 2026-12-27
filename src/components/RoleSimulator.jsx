@@ -94,11 +94,7 @@ export function RoleSimulator({
           which made the dev panel feel incomplete. */}
       {activeGuestPortal && (
         <button
-          onClick={() => {
-            setUserRole('owner');
-            setActiveGuestPortal(null);
-            setCurrentView('events-dashboard');
-          }}
+          onClick={() => onSwitch('owner')}
           title="離開賓客預覽，返回主人 Dashboard"
           className="px-3 py-1 rounded-full bg-pink-500 font-bold text-white shadow-md border-2 border-white/20 animate-pulse hover:bg-pink-600 transition-colors"
         >
