@@ -280,6 +280,30 @@ stubIconPath(root, './icons/heart.js')
 }';`);
   });
 
+  it('keeps the icon that follows a comment inside the braces', () => {
+    withStubBarrel(SIMPLE_BARREL, (root) => {
+      const plugin = lucideDeepImportsPlugin({ projectRoot: root });
+      const code = [
+        'import {',
+        '  Star,',
+        '  // batch import, one-click "Backfill" button',
+        '  Heart, // trailing note',
+        '  /* block, note */ Download,',
+        "} from 'lucide-react';",
+      ].join('\n');
+      const names = [...plugin.transform(code, '/app/src/A.jsx').code.matchAll(/^import (\w+) from/gm)].map((m) => m[1]);
+      expect(names).toEqual(['Star', 'Heart', 'Download']);
+    });
+  });
+
+  it('keeps the local name when an unknown icon stays on the barrel', () => {
+    withStubBarrel(SIMPLE_BARREL, (root) => {
+      const plugin = lucideDeepImportsPlugin({ projectRoot: root });
+      const out = plugin.transform("import { Star, NewIcon as Foo } from 'lucide-react';", '/app/src/A.jsx').code;
+      expect(out).toContain("import { NewIcon as Foo } from 'lucide-react';");
+    });
+  });
+
   it('skips node_modules', () => {
     let root;
     const plugin = withStubBarrel(SIMPLE_BARREL, (r) => {
