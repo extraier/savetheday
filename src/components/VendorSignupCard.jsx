@@ -23,7 +23,7 @@
 //     bugs where a normal user later signs in and gets hijacked to
 //     vendor onboarding.
 //   - Validates password with the same rules as LoginScreen signup
-//     (length + 3-of-4 categories + no email substring + not on the
+//     (length + uppercase + special char + no email substring + not on the
 //     top-20 common list) AND requires the user to type the password
 //     twice. 2026-08-08 — aligned with the regular signup flow.
 //   - Translates Firebase auth error codes into Chinese error messages.
@@ -45,7 +45,7 @@ const STRINGS = {
     nameLabel: '商戶名稱 / 工作室名',
     namePlaceholder: '例：ABC Wedding Studio',
     emailPlaceholder: '電郵地址',
-    passwordPlaceholder: '設定密碼 (至少 8 字元，至少 3 種字元)',
+    passwordPlaceholder: '設定密碼 (至少 8 字元，連大寫同符號)',
     confirmPasswordPlaceholder: '再次輸入密碼',
     confirmMatch: '✓ 一致',
     confirmNoMatch: '✗ 唔一致',
@@ -72,7 +72,7 @@ const STRINGS = {
     nameLabel: 'Business name',
     namePlaceholder: 'e.g. ABC Wedding Studio',
     emailPlaceholder: 'Email address',
-    passwordPlaceholder: 'Min 8 chars, 3 of 4 categories',
+    passwordPlaceholder: 'Min 8 chars, uppercase + symbol',
     confirmPasswordPlaceholder: 'Confirm password',
     confirmMatch: '✓ Match',
     confirmNoMatch: '✗ No match',
@@ -163,7 +163,7 @@ export function VendorSignupCard({ onGoogleLogin, onEmailRegister, onBack, invit
       return;
     }
     // 2026-08-08 — aligned with LoginScreen signup mode: full
-    // passwordValidation rules (length + 3-of-4 categories + no email
+    // passwordValidation rules (length + uppercase + special char + no email
     // substring + not on the top-20 common list) instead of the
     // legacy "min 8 chars" check. The inline rules checklist below
     // the inputs surfaces each rule in real time so users see what's
