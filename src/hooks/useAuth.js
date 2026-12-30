@@ -52,6 +52,7 @@ import {
 import { resolveHelperInviteEmail } from '../lib/helperInviteLink';
 import { passwordResetActionCodeSettings } from '../lib/passwordReset';
 import { auth } from '../lib/firebaseAuth';
+import { readUiLang } from '../lib/uiLang';
 
 // Functions is loaded only when a signed-in action needs it.
 // A static import would pull the Functions SDK into the landing
@@ -383,6 +384,7 @@ export function useAuth() {
       err.code = 'auth/invalid-email';
       throw err;
     }
+    auth.languageCode = readUiLang() === 'en' ? 'en' : 'zh-TW';
     await sendPasswordResetEmail(
       auth,
       trimmed,
