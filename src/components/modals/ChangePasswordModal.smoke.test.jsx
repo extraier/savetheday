@@ -69,7 +69,7 @@ describe('ChangePasswordModal', () => {
       fireEvent.change(inputs[1], { target: { value: 'Pa55word!' } });
       // 4 rules render
       expect(screen.getByText('至少 8 個字元')).toBeTruthy();
-      expect(screen.getByText(/包含以下 3 種/)).toBeTruthy();
+      expect(screen.getByText(/至少 1 個大寫英文字母/)).toBeTruthy();
     });
 
     it('disables submit when new password is invalid', () => {

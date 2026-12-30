@@ -218,7 +218,7 @@ describe('VendorSignupCard — password validation', () => {
 
     // Now the checklist appears.
     expect(screen.getByText(/至少 8 個字元/)).toBeTruthy();
-    expect(screen.getByText(/包含以下 3 種/)).toBeTruthy();
+    expect(screen.getByText(/至少 1 個大寫英文字母/)).toBeTruthy();
     expect(screen.getByText(/不可包含你電郵地址/)).toBeTruthy();
     expect(screen.getByText(/不可用常見密碼/)).toBeTruthy();
   });

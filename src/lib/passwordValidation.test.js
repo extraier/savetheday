@@ -1,4 +1,4 @@
-// Unit tests for passwordValidation.js — locks in the Option B rules.
+// Unit tests for passwordValidation.js — locks in the shared password rule.
 // If anyone changes the complexity policy, this test will fail and
 // force a deliberate decision.
 
@@ -11,17 +11,28 @@ describe('passwordValidation', () => {
       const r = evaluatePassword('');
       expect(r.isValid).toBe(false);
       expect(r.violations).toContain('length');
-      expect(r.violations).toContain('categories');
+      expect(r.violations).toContain('uppercase');
+      expect(r.violations).toContain('special');
     });
 
-    it('accepts Notp4ssw0rd (9 chars, 3 of 4 categories, not common)', () => {
-      // 9 chars, uppercase + lowercase + digit = 3 categories. ✓
-      // not in the common list (which has password1, password123, etc.)
+    it('rejects a password without a special character', () => {
       const r = evaluatePassword('Notp4ssw0rd');
-      expect(r.isValid).toBe(true);
-      expect(r.checks.length).toBe(true);
-      expect(r.checks.categories).toBe(true);
-      expect(r.categoriesMet).toBe(3);
+      expect(r.isValid).toBe(false);
+      expect(r.violations).toEqual(['special']);
+    });
+
+    it('rejects a password without an uppercase letter', () => {
+      const r = evaluatePassword('notp4ssw0rd!');
+      expect(r.isValid).toBe(false);
+      expect(r.violations).toEqual(['uppercase']);
+    });
+
+    it('accepts uppercase + special without a digit', () => {
+      expect(evaluatePassword('Sunshine!').isValid).toBe(true);
+    });
+
+    it('does not count characters that Firebase does not count as special', () => {
+      expect(evaluatePassword('Sunshine-+=').violations).toEqual(['special']);
     });
 
     it('accepts Pa55word! (9 chars, 4 of 4 categories) and isStrong', () => {
@@ -31,18 +42,10 @@ describe('passwordValidation', () => {
       expect(r.categoriesMet).toBe(4);
     });
 
-    it('accepts Welcome99 (10 chars, 3 of 4 categories)', () => {
-      // 10 chars, uppercase + lowercase + digit = 3 categories. ✓
-      const r = evaluatePassword('Welcome99');
-      expect(r.isValid).toBe(true);
-      expect(r.categoriesMet).toBe(3);
-    });
-
-    it('rejects 8-char lowercase-only password (only 1 of 4 categories)', () => {
+    it('rejects 8-char lowercase-only password', () => {
       const r = evaluatePassword('abcdefgh');
-      // passes length (8), fails categories (only 1)
       expect(r.checks.length).toBe(true);
-      expect(r.checks.categories).toBe(false);
+      expect(r.checks.uppercase).toBe(false);
       expect(r.isValid).toBe(false);
     });
 
@@ -70,11 +73,11 @@ describe('passwordValidation', () => {
       expect(r.checks.email).toBe(true);
     });
 
-    it('rejects common password "password" (passes length+categories but fails common)', () => {
+    it('rejects common password "password" ', () => {
       const r = evaluatePassword('password');
       // 'password' has only 1 category (all lowercase). 8 chars.
       expect(r.checks.length).toBe(true);
-      expect(r.checks.categories).toBe(false);
+      expect(r.checks.uppercase).toBe(false);
       expect(r.checks.common).toBe(false);
       expect(r.isValid).toBe(false);
     });
@@ -119,10 +122,11 @@ describe('passwordValidation', () => {
   });
 
   describe('PASSWORD_RULES export', () => {
-    it('exports 4 rules in stable order', () => {
+    it('exports 5 rules in stable order', () => {
       expect(PASSWORD_RULES.map((r) => r.key)).toEqual([
         'length',
-        'categories',
+        'uppercase',
+        'special',
         'email',
         'common',
       ]);
