@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b1a24">
+<title>結婚擇日工具 2027 及 2028：宜嫁娶日子、避開相沖生肖 | Save The Day</title>
+<meta name="description" content="揀月份同家人生肖，列出香港 2027 及 2028 年傳統曆法「宜嫁娶」嘅日子，避開相沖，仲計埋擬結婚通知書幾時交。免費，唔使登入。">
+<link rel="canonical" href="https://savetheday.io/lucky-date">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Save The Day">
+<meta property="og:title" content="結婚擇日工具：宜嫁娶日子、避開相沖">
+<meta property="og:description" content="揀月份同家人生肖，睇吓邊日啱擺酒註冊，仲計埋通知書幾時交。免費，唔使登入。">
+<meta property="og:url" content="https://savetheday.io/lucky-date">
+<meta property="og:image" content="https://savetheday.io/lucky-date/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_HK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/tools/heading.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools/style.css">
+<script type="module" src="/lucky-date/page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳去內容</a>
+<header class="top">
+  <nav class="bar" aria-label="頁首">
+    <a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="">Save The Day</a>
+    <a href="/">開始籌備婚禮</a>
+  </nav>
+  <div class="intro">
+    <h1>擇日工具</h1>
+    <p>揀月份，再揀新人同雙方父母嘅生肖，就會列出傳統曆法「宜嫁娶」而又唔相沖嘅日子。</p>
+  </div>
+</header>
+
+<main id="main">
+  <form class="panel" onsubmit="return false">
+    <fieldset>
+      <label class="label" for="month">邊個月？</label>
+      <div class="month">
+        <button type="button" id="prev" class="ghost" aria-label="上一個月">←</button>
+        <select id="month"></select>
+        <button type="button" id="next" class="ghost" aria-label="下一個月">→</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>要避開沖邊啲生肖？</legend>
+      <p class="help" style="margin:0 0 .5rem">揀新人同雙方父母嘅生肖，可以揀多過一個，唔揀都得。</p>
+      <div id="animals" class="animals"></div>
+      <details>
+        <summary>唔記得生肖？用出生年份查</summary>
+        <div class="row"><input id="year" type="number" inputmode="numeric" min="1900" max="2100" placeholder="例如 1995" aria-label="出生年份" style="width:9rem"><span id="year-result" role="status"></span></div>
+      </details>
+    </fieldset>
+    <fieldset>
+      <label class="check"><input id="rest" type="checkbox">淨係睇星期六、日同公眾假期</label>
+    </fieldset>
+  </form>
+
+  <section aria-labelledby="days-title">
+    <h2 id="days-title">適合嘅日子</h2>
+    <p id="count" class="help" role="status"></p>
+    <p id="no-holidays" class="fine" hidden>呢年嘅公眾假期未公布，所以只計星期六同星期日。</p>
+    <ul id="days" class="list"></ul>
+    <p id="none" class="empty" hidden>呢個月冇啱晒條件嘅日子。可以試下一個月，或者少揀一個生肖。</p>
+  </section>
+
+  <section aria-labelledby="own-title">
+    <h2 id="own-title">已經有心水日子？</h2>
+    <p class="help"><label for="own">輸入日期，睇吓當日沖咩生肖。</label></p>
+    <p><input id="own" type="date"></p>
+    <div id="own-result" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="about-title">
+    <h2 id="about-title">點樣計出嚟</h2>
+    <ul class="plain">
+      <li>「宜嫁娶」同相沖生肖按傳統曆法推算，只供參考。唔同通勝同師傅嘅睇法會有分別，正式擇日請問返家人信得過嘅師傅。</li>
+      <li>農曆日期已同香港天文台嘅公曆農曆對照表逐日核對。公眾假期嚟自政府 1823 公布嘅日曆。</li>
+      <li>交擬結婚通知書嘅日子，按「註冊前最少足 15 日、最早 3 個月」計算。以<a href="https://www.immd.gov.hk/hkt/faq/marriage-registration.html" target="_blank" rel="noopener">入境事務處</a>公布為準。</li>
+      <li>你揀嘅生肖同日期唔會傳出去，閂咗頁面就會清除。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="more-title">
+    <h2 id="more-title">其他免費工具</h2>
+    <div class="more"><a href="/blessings"><strong>吉祥說話</strong><span>奉茶、接新娘、敬酒，一撳就複製</span></a><a href="/groom-games"><strong>玩新郎遊戲</strong><span>按場地同尷尬程度揀，或者抽籤</span></a><a href="/cake-cards"><strong>餅卡計算機</strong><span>買幾多張、實付幾錢、每張平均幾錢</span></a></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<footer>
+  <p>有錯漏或者想加嘢？電郵 <a href="mailto:support@savetheday.io">support@savetheday.io</a></p>
+  <p><a href="/">Save The Day</a>：香港婚禮籌備工具</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b1a24">
+<title>玩新郎遊戲 idea：接新娘遊戲、姊妹整蠱新郎兄弟 | Save The Day</title>
+<meta name="description" content="接新娘玩新郎遊戲 idea：按場地、時間、人數同尷尬程度揀，有玩法同要準備嘅物品，仲可以抽籤砌流程。免費，唔使登入。">
+<link rel="canonical" href="https://savetheday.io/groom-games">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Save The Day">
+<meta property="og:title" content="玩新郎遊戲 idea：按尷尬程度揀">
+<meta property="og:description" content="有玩法、有物品清單，仲可以抽籤砌好成個流程。免費，唔使登入。">
+<meta property="og:url" content="https://savetheday.io/groom-games">
+<meta property="og:image" content="https://savetheday.io/groom-games/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_HK">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/tools/heading.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/tools/style.css">
+<script type="module" src="/groom-games/page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">跳去內容</a>
+<header class="top">
+  <nav class="bar" aria-label="頁首">
+    <a class="brand" href="/"><img src="/favicon.svg" width="28" height="28" alt="">Save The Day</a>
+    <a href="/">開始籌備婚禮</a>
+  </nav>
+  <div class="intro">
+    <h1>玩新郎遊戲</h1>
+    <p>姊妹必備。揀場地同尷尬程度，有玩法同物品清單；諗唔到就抽籤，幫你砌好成個流程。</p>
+  </div>
+</header>
+
+<main id="main">
+  <form class="panel" onsubmit="return false">
+    <fieldset><legend>喺邊度玩？</legend><div id="place" class="chips"></div></fieldset>
+    <fieldset><legend>尷尬程度</legend><div id="level" class="chips"></div></fieldset>
+    <fieldset>
+      <label class="label" for="men">新郎加兄弟有幾多人？</label>
+      <select id="men"><option value="99">未知，全部都睇</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人或以上</option></select>
+    </fieldset>
+  </form>
+
+  <section aria-labelledby="draw-title">
+    <h2 id="draw-title">抽籤砌流程</h2>
+    <p class="help">按上面嘅條件抽，唔會重複。</p>
+    <div class="row" style="margin-top:.75rem">
+      <label for="how-many">抽</label>
+      <select id="how-many"><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+      <span>個遊戲</span>
+      <button type="button" id="draw" class="primary">抽籤</button>
+    </div>
+    <div id="plan" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">全部遊戲</h2>
+    <p id="count" class="help" role="status"></p>
+    <ul id="list" class="list"></ul>
+    <p id="none" class="empty" hidden>冇啱晒條件嘅遊戲，試吓揀多啲人或者第二個場地。</p>
+  </section>
+
+  <section aria-labelledby="safe-title">
+    <h2 id="safe-title">玩之前</h2>
+    <ul class="plain">
+      <li>前一日同新娘對一次清單，問清楚有咩唔玩得，例如敏感食物、舊傷、唔鍾意俾人影低。</li>
+      <li>有人話停就停。唔好灌酒，亦唔好掉轉頭去搞路人或者酒店職員。</li>
+      <li>預 30 至 45 分鐘，包埋入門同影相。追吉時嘅話，準備一個可以即刻放行嘅遊戲。</li>
+      <li>喺大廈走廊玩，細聲啲同唔好阻住走火通道，玩完執返乾淨。</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="more-title">
+    <h2 id="more-title">其他免費工具</h2>
+    <div class="more"><a href="/lucky-date"><strong>擇日工具</strong><span>揀月份同家人生肖，睇吓邊日宜嫁娶</span></a><a href="/blessings"><strong>吉祥說話</strong><span>奉茶、接新娘、敬酒，一撳就複製</span></a><a href="/cake-cards"><strong>餅卡計算機</strong><span>買幾多張、實付幾錢、每張平均幾錢</span></a></div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<footer>
+  <p>有錯漏或者想加嘢？電郵 <a href="mailto:support@savetheday.io">support@savetheday.io</a></p>
+  <p><a href="/">Save The Day</a>：香港婚禮籌備工具</p>
+</footer>
+</body>
+</html>
