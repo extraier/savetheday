@@ -10,6 +10,18 @@
       "destination": "/cake-cards/index.html"
     },
     {
+      "source": "/lucky-date",
+      "destination": "/lucky-date/index.html"
+    },
+    {
+      "source": "/blessings",
+      "destination": "/blessings/index.html"
+    },
+    {
+      "source": "/groom-games",
+      "destination": "/groom-games/index.html"
+    },
+    {
       "source": "/((?!assets/|.*\\..*).*)",
       "destination": "/index.html"
     }
