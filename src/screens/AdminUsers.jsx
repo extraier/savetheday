@@ -13,6 +13,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { AdminSignups } from '../components/AdminSignups';
 import { Search, RefreshCw, ChevronLeft, ChevronRight, Shield, ShieldOff, Lock, Unlock, Mail, AlertCircle } from 'lucide-react';
 
 function fmtDate(iso) {
@@ -172,8 +173,10 @@ export function AdminUsers({ user, isAdmin }) {
         <p className="text-slate-500">查看所有用戶帳號，調整管理員權限或停用帳戶。</p>
       </div>
 
+      <AdminSignups />
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <StatCard label="總用戶" value={stats.total} icon={<Mail className="w-5 h-5" />} />
+        <StatCard label="呢頁用戶" value={stats.total} icon={<Mail className="w-5 h-5" />} />
         <StatCard label="已驗證電郵" value={stats.verified} icon={<Mail className="w-5 h-5 text-emerald-600" />} />
         <StatCard label="管理員" value={stats.admins} icon={<Shield className="w-5 h-5 text-indigo-600" />} />
         <StatCard label="已停用" value={stats.disabled} icon={<Lock className="w-5 h-5 text-red-600" />} />
