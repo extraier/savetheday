@@ -51,6 +51,8 @@ export function landingShellDecision({
   if (params.has('venue-screen')) return { kind: 'app', reason: 'venue-screen' };
   // Photographer shot list (?shot-list=<token>), opened without login.
   if (params.has('shot-list')) return { kind: 'app', reason: 'shot-list' };
+  // Rundown shared with a vendor (?rundown-share=<token>), opened without login.
+  if (params.has('rundown-share')) return { kind: 'app', reason: 'rundown-share' };
   if (parseGuestParams(query.startsWith('?') || query === '' ? query : `?${query}`).isGuestMode) {
     return { kind: 'app', reason: 'guest' };
   }
