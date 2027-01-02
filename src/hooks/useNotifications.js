@@ -172,6 +172,17 @@ export const CATEGORY_META = {
     badgeClass: 'bg-emerald-500',
     borderClass: 'border-emerald-200',
   },
+  'rundown-suggestion': {
+    icon: '✏️',
+    color: 'amber',
+    label: '流程建議',
+    pluralLabel: '流程建議',
+    bgClass: 'from-amber-400 to-orange-500',
+    hoverBgClass: 'hover:bg-amber-50/50',
+    textClass: 'text-amber-700',
+    badgeClass: 'bg-amber-500',
+    borderClass: 'border-amber-200',
+  },
   system: {
     icon: 'ℹ️',
     color: 'gray',
@@ -543,6 +554,31 @@ export function taskActivityItems(docs, fallbackEventId) {
       href: { view: 'couple-checklist', eventId: resolvedEventId, taskId: d.taskId || null, source: 'task-activity' },
       createdAt: toMillis(d.createdAt),
       sourceKey: 'task-activity',
+      readAt: d.readAt || null,
+      alertDocId: d.id,
+    };
+  });
+}
+
+// Someone suggested a rundown change from a share link (rundownShare
+// Cloud Functions). Clicking opens the couple's rundown, where the
+// suggestion waits for approval.
+export function rundownSuggestionItems(docs, fallbackEventId) {
+  return docs.map((d) => {
+    const actorName = d.authorName || '商戶';
+    const resolvedEventId = d.eventId || fallbackEventId || null;
+    return {
+      id: `rundown-suggestion:${d.id}`,
+      category: 'rundown-suggestion',
+      actorRole: 'vendor',
+      actorName,
+      actorInitial: initialOf(actorName),
+      title: `${actorName} 對流程有建議`,
+      preview: summarize(d.text, 80),
+      meta: { alertId: d.id, eventId: resolvedEventId, kind: 'rundown', parentId: null },
+      href: { view: 'wedding-day', eventId: resolvedEventId, source: 'rundown-suggestion' },
+      createdAt: toMillis(d.createdAt),
+      sourceKey: 'rundown-suggestion',
       readAt: d.readAt || null,
       alertDocId: d.id,
     };
@@ -934,6 +970,7 @@ export function useNotifications({
           'task-status',
           'storage-alert',
           'task-activity',
+          'rundown-suggestion',
         ],
       ),
       fsLimit(TASKS_LIMIT),
@@ -1027,6 +1064,7 @@ export function useNotifications({
       ...taskStatusItems(taskStatusOnly, eventId),
       ...storageAlertItems(storageOnly),
       ...taskActivityItems(taskActivityOnly, eventId),
+      ...rundownSuggestionItems(commentAlerts.filter((a) => a.type === 'rundown-suggestion'), eventId),
     ];
     items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     return items;

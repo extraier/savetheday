@@ -76,6 +76,7 @@ import { RundownEntryForm } from '../components/RundownEntryForm';
 import { SupplyExtraFields, SupplyPhotoThumb } from '../components/supplies/SupplyExtraFields';
 import { SupplyBulkTools } from '../components/supplies/SupplyBulkTools';
 import { customSupplyCategories, rundownSlotLabel, supplyMatches } from '../lib/supplyItems';
+import { RundownSharePanel } from '../components/RundownSharePanel';
 import { RundownBulkTools } from '../components/RundownBulkTools';
 import { RundownCategoryManager } from '../components/RundownCategoryManager';
 import { buildCategories } from '../lib/rundownCategories';
@@ -628,6 +629,9 @@ function RundownTab({
         onAddMany={saveMany}
         onRemoveMany={deleteMany}
       />
+      {ownerUid && eventId && (
+        <RundownSharePanel key={eventId} ownerUid={ownerUid} eventId={eventId} showToast={showToast} />
+      )}
 
       {mergeOffers.map((o) => (
         <div

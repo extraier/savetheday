@@ -250,6 +250,7 @@ const FindSeatPage = lazy(() => import('./screens/FindSeatPage'));
 const VenueSlideshow = lazy(() => import('./screens/VenueSlideshow'));
 // Photographer shot list share link (?shot-list=<token>); no login.
 const ShotListPage = lazy(() => import('./screens/ShotListPage'));
+const RundownSharePage = lazy(() => import('./screens/RundownSharePage'));
 
 export default function App() {
   // UI language for the app shell (header buttons); guest pages stay Chinese.
@@ -4442,6 +4443,15 @@ export default function App() {
     return (
       <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
         <ShotListPage token={new URLSearchParams(window.location.search).get('shot-list') || ''} />
+      </Suspense>
+    );
+  }
+
+  if (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).has('rundown-share')) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+        <RundownSharePage token={new URLSearchParams(window.location.search).get('rundown-share') || ''} />
       </Suspense>
     );
   }

@@ -149,6 +149,12 @@ export async function executeAccountDeletion(args: {
     }
   }
 
+  // No-login links point at this couple's events; the events are gone by now.
+  for (const name of ['shotListLinks', 'rundownShareLinks']) {
+    const links = await db.collection(`artifacts/${APP_ID}/${name}`).where('ownerUid', '==', uid).get();
+    await deleteQueryDocs(links.docs);
+  }
+
   const publishers = await db.collection(`artifacts/${APP_ID}/seatingPublishers`).where('ownerUid', '==', uid).get();
   for (const publisher of publishers.docs) {
     const token = publisher.id;
